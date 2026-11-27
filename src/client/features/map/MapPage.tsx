@@ -43,7 +43,7 @@ function gridValue(g: OvationGrid, lat: number, lon: number): number {
   );
 }
 
-/** Render OVATION values into a Web-Mercator-aligned canvas (rows uniform in Mercator y). */
+/** Render OVATION values + subtle iso-contour lines into a Web-Mercator-aligned canvas. */
 function renderAurora(g: OvationGrid, nightVision: boolean): string {
   const W = 880;
   const H = 520;
@@ -52,6 +52,7 @@ function renderAurora(g: OvationGrid, nightVision: boolean): string {
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(W, H);
+  const vals = new Float32Array(W * H);
   const yTop = mercY(AURORA_BOUNDS.north);
   const yBot = mercY(AURORA_BOUNDS.south);
   for (let py = 0; py < H; py++) {
@@ -59,6 +60,7 @@ function renderAurora(g: OvationGrid, nightVision: boolean): string {
     for (let px = 0; px < W; px++) {
       const lon = AURORA_BOUNDS.west + ((AURORA_BOUNDS.east - AURORA_BOUNDS.west) * (px + 0.5)) / W;
       const v = gridValue(g, lat, lon);
+      vals[py * W + px] = v;
       const i = (py * W + px) * 4;
       if (v < 0.5) continue;
       // Restrained ramp: green → (above ~50) towards violet, as intense aurora shows red/purple tops.
@@ -71,8 +73,133 @@ function renderAurora(g: OvationGrid, nightVision: boolean): string {
       img.data[i + 3] = Math.round(255 * 0.78 * (1 - Math.exp(-v / 14)));
     }
   }
+  // Subtle 1px iso-contour lines at v = 15, 35, 60 so intensity bands read clearly even in monochrome red.
+  const levels = [15, 35, 60];
+  const [cr, cg, cb] = nightVision ? [255, 138, 125] : [234, 240, 248];
+  for (let py = 0; py < H - 1; py++) {
+    for (let px = 0; px < W - 1; px++) {
+      const idx = py * W + px;
+      const v0 = vals[idx]!;
+      const vr = vals[idx + 1]!;
+      const vd = vals[idx + W]!;
+      let hit = false;
+      for (const lv of levels) {
+        if ((v0 < lv && (vr >= lv || vd >= lv)) || (v0 >= lv && (vr < lv || vd < lv))) {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) continue;
+      const i = idx * 4;
+      img.data[i] = cr;
+      img.data[i + 1] = cg;
+      img.data[i + 2] = cb;
+      img.data[i + 3] = Math.max(img.data[i + 3]!, 140);
+    }
+  }
   ctx.putImageData(img, 0, 0);
   return canvas.toDataURL('image/png');
+}
+
+/** Generate crisp offscreen sprites (okta cloud glyphs + distinct point shapes) in the active palette. */
+function registerMapIcons(map: MLMap, pal: typeof NIGHT) {
+  const add = (id: string, size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void) => {
+    if (map.hasImage(id)) map.removeImage(id);
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    draw(ctx, size);
+    map.addImage(id, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
+  };
+
+  // 5 meteorological okta cloud glyphs (0% hollow ring → 25% → 50% → 75% → 100% solid/hatched disc).
+  const oktaFracs = [0, 0.25, 0.5, 0.75, 1];
+  oktaFracs.forEach((frac, idx) => {
+    add(`cloud-${idx}`, 32, (ctx, s) => {
+      const r = s * 0.36;
+      const cx = s / 2;
+      const cy = s / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = pal.halo;
+      ctx.globalAlpha = 0.72;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (frac > 0) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r - 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        ctx.closePath();
+        ctx.fillStyle = frac >= 0.75 ? pal.cloudRamp[2] : pal.cloudRamp[1];
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = pal.cloudRamp[2];
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    });
+  });
+
+  // Active place: crisp bullseye.
+  add('place-active', 36, (ctx, s) => {
+    const cx = s / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cx, 12, 0, Math.PI * 2);
+    ctx.fillStyle = pal.halo;
+    ctx.fill();
+    ctx.strokeStyle = pal.active;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cx, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = pal.active;
+    ctx.fill();
+  });
+
+  // Saved favourite place: 5-point star.
+  add('place-fav', 34, (ctx, s) => {
+    const cx = s / 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 12 : 5.2;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cx + Math.sin(a) * r);
+      else ctx.lineTo(cx + Math.cos(a) * r, cx + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = pal.favourite;
+    ctx.fill();
+    ctx.strokeStyle = pal.halo;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  });
+
+  // Sighting reports: diamond.
+  add('report-diamond', 34, (ctx, s) => {
+    const cx = s / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, 4);
+    ctx.lineTo(s - 4, cx);
+    ctx.lineTo(cx, s - 4);
+    ctx.lineTo(4, cx);
+    ctx.closePath();
+    ctx.fillStyle = pal.report;
+    ctx.fill();
+    ctx.strokeStyle = pal.halo;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  });
+
+  // Clearer-sky cloud-gap destination: hollow square target.
+  add('gap-square', 34, (ctx, s) => {
+    ctx.fillStyle = pal.gapFill;
+    ctx.fillRect(6, 6, s - 12, s - 12);
+    ctx.strokeStyle = pal.gap;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 6, s - 12, s - 12);
+  });
 }
 
 type Layer = 'aurora' | 'clouds' | 'reports';
@@ -128,18 +255,33 @@ export default function MapPage() {
     );
     const pal = prefs.nightVision ? RED : NIGHT;
     map.on('load', () => {
+      registerMapIcons(map, pal);
       const empty = { type: 'FeatureCollection' as const, features: [] };
       map.addSource('clouds', { type: 'geojson', data: empty });
       map.addLayer({
         id: 'clouds',
-        type: 'circle',
+        type: 'symbol',
         source: 'clouds',
+        layout: {
+          'icon-image': [
+            'step',
+            ['get', 'cloud'],
+            'cloud-0',
+            15,
+            'cloud-1',
+            40,
+            'cloud-2',
+            65,
+            'cloud-3',
+            88,
+            'cloud-4',
+          ],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.72, 6, 1.05, 9, 1.35],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 5, 6, 12, 9, 22],
-          'circle-color': ['interpolate', ['linear'], ['get', 'cloud'], 0, pal.cloudRamp[0], 50, pal.cloudRamp[1], 100, pal.cloudRamp[2]],
-          'circle-opacity': ['interpolate', ['linear'], ['get', 'cloud'], 0, 0.35, 100, 0.75],
-          'circle-stroke-color': pal.stroke,
-          'circle-stroke-width': 1,
+          'icon-opacity': ['interpolate', ['linear'], ['get', 'cloud'], 0, 0.65, 100, 0.92],
         },
       });
       map.addLayer({
@@ -147,30 +289,39 @@ export default function MapPage() {
         type: 'symbol',
         source: 'clouds',
         minzoom: 5.5,
-        layout: { 'text-field': ['concat', ['to-string', ['get', 'cloud']], '%'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-offset': [0, 1.6] },
+        layout: { 'text-field': ['concat', ['to-string', ['get', 'cloud']], '%'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-offset': [0, 1.5] },
         paint: { 'text-color': pal.cloudLabel, 'text-halo-color': pal.halo, 'text-halo-width': 1 },
       });
       map.addSource('reports', { type: 'geojson', data: empty });
       map.addLayer({
         id: 'reports',
-        type: 'circle',
+        type: 'symbol',
         source: 'reports',
+        layout: {
+          'icon-image': 'report-diamond',
+          'icon-size': ['interpolate', ['linear'], ['get', 'seen'], 1, 0.85, 10, 1.25],
+          'icon-allow-overlap': true,
+          'text-field': ['to-string', ['get', 'seen']],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 9,
+          'text-allow-overlap': true,
+        },
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['get', 'seen'], 1, 5, 10, 12],
-          'circle-color': pal.report,
-          'circle-opacity': 0.85,
-          'circle-stroke-color': pal.halo,
-          'circle-stroke-width': 1.5,
+          'text-color': pal.halo,
         },
       });
       map.addSource('gap', { type: 'geojson', data: empty });
-      map.addLayer({ id: 'gap-line', type: 'line', source: 'gap', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': pal.gap, 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'gap-line', type: 'line', source: 'gap', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': pal.gap, 'line-width': 1.8, 'line-dasharray': [3, 2] } });
       map.addLayer({
         id: 'gap-dest',
-        type: 'circle',
+        type: 'symbol',
         source: 'gap',
         filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 9, 'circle-color': pal.gapFill, 'circle-stroke-color': pal.gap, 'circle-stroke-width': 2 },
+        layout: {
+          'icon-image': 'gap-square',
+          'icon-size': 0.95,
+          'icon-allow-overlap': true,
+        },
       });
       map.addSource('picked', { type: 'geojson', data: empty });
       map.addLayer({
@@ -188,13 +339,12 @@ export default function MapPage() {
       map.addSource('places', { type: 'geojson', data: empty });
       map.addLayer({
         id: 'places',
-        type: 'circle',
+        type: 'symbol',
         source: 'places',
-        paint: {
-          'circle-radius': ['case', ['get', 'active'], 7, 5],
-          'circle-color': ['case', ['get', 'active'], pal.active, pal.favourite],
-          'circle-stroke-color': pal.halo,
-          'circle-stroke-width': 2,
+        layout: {
+          'icon-image': ['case', ['get', 'active'], 'place-active', 'place-fav'],
+          'icon-size': 1,
+          'icon-allow-overlap': true,
         },
       });
       map.addLayer({
@@ -385,11 +535,21 @@ export default function MapPage() {
         <div className="map-panel__section">
           <div className="map-legend">
             <span className="map-legend__ramp map-legend__ramp--aurora" />
-            <span className="subtle">Aurora oval · faint → strong</span>
+            <span className="subtle">Aurora oval · faint → strong (contoured)</span>
           </div>
           <div className="map-legend">
-            <span className="map-legend__ramp map-legend__ramp--cloud" />
+            <span className="map-legend__oktas" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--c-bg)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /></svg>
+              <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--c-bg)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /><path d="M7 1.5A5.5 5.5 0 0 1 7 12.5Z" fill="var(--viz-cloud-low)" /></svg>
+              <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--viz-cloud-low)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /></svg>
+            </span>
             <span className="subtle">Cloud cover · clear → overcast</span>
+          </div>
+          <div className="map-legend__markers">
+            <span className="map-legend__marker">◎ Active place</span>
+            <span className="map-legend__marker">★ Saved</span>
+            <span className="map-legend__marker">□ Clearer sky</span>
+            {reportsEnabled ? <span className="map-legend__marker">◆ Reports</span> : null}
           </div>
           <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>
             {ovation

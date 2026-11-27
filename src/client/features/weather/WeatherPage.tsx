@@ -5,6 +5,7 @@ import { effectiveCloud } from '../../../engine/weather/sky.ts';
 import { comfortAt } from '../../../engine/weather/comfort.ts';
 import { formatHM } from '../../../engine/time.ts';
 import { Card, ConfidenceBadge, Disclosure, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
+import { Icon } from '../../components/Icon.tsx';
 import { HourlyChart } from '../../components/charts.tsx';
 import { SKY_LABEL } from '../../../engine/outlook.ts';
 import { ago, pct, temp } from '../../lib/format.ts';
@@ -115,7 +116,7 @@ export function WeatherPage() {
         </Card>
         <Card headingLevel={2} eyebrow="Comfort" title={comfort?.feelsLike !== null && comfort ? `Feels like ${temp(comfort.feelsLike)}` : '—'}>
           {comfort?.messages.length ? (
-            <ul className="hour-detail__notes" style={{ marginTop: 0 }}>
+            <ul className="hour-detail__notes" style={{ marginTop: 0, fontSize: 'var(--fs-sm)', color: 'var(--c-text-2)' }}>
               {comfort.messages.map((m) => (
                 <li key={m}>{m}</li>
               ))}
@@ -128,7 +129,7 @@ export function WeatherPage() {
 
       {primary ? (
         <>
-          <div className="row wrap" style={{ marginTop: 'var(--s-8)', justifyContent: 'space-between' }}>
+          <div className="row wrap" style={{ marginTop: 'var(--s-6)' }}>
             <Segmented
               label="Time span"
               value={effSpan}
@@ -143,16 +144,19 @@ export function WeatherPage() {
                 Tonight’s window has nearly ended — showing the next 36 h.
               </span>
             ) : null}
-            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)', minWidth: 0, maxWidth: '100%' }}>
-              <span className="subtle">Model</span>
-              <select className="select" style={{ minHeight: 44, width: 'auto', minWidth: 0, maxWidth: '100%' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
-                <option value="auto">Best available ({autoModel?.label})</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)', marginLeft: 'auto', minWidth: 0, maxWidth: '100%' }}>
+              <span className="subtle" style={{ flex: 'none' }}>Model</span>
+              <span className="select-wrap">
+                <select className="select" style={{ minHeight: 44, width: 'auto', minWidth: 0, maxWidth: '100%' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                  <option value="auto">Best available ({autoModel?.label})</option>
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevronDown" size={16} className="select-wrap__icon" />
+              </span>
             </label>
           </div>
 
@@ -167,16 +171,16 @@ export function WeatherPage() {
                   max={100}
                   label="Cloud cover by layer"
                   series={[
-                    { label: 'Low', color: 'var(--viz-cloud-low)', values: slice(primary.cloudLow), kind: 'area' },
-                    { label: 'Mid', color: 'var(--viz-cloud-mid)', values: slice(primary.cloudMid), kind: 'line' },
-                    { label: 'High', color: 'var(--viz-cloud-high)', values: slice(primary.cloudHigh), kind: 'line', dashed: true },
-                    { label: 'Total', color: 'var(--c-text)', values: slice(primary.cloudTotal), kind: 'line' },
+                    { label: 'Low (hatched)', color: 'var(--viz-cloud-low)', values: slice(primary.cloudLow), kind: 'area', pattern: 'hatch' },
+                    { label: 'Mid (dotted)', color: 'var(--viz-cloud-mid)', values: slice(primary.cloudMid), kind: 'line', dash: '2 3' },
+                    { label: 'High (dashed)', color: 'var(--viz-cloud-high)', values: slice(primary.cloudHigh), kind: 'line', dash: '7 4' },
+                    { label: 'Total (solid)', color: 'var(--c-text)', values: slice(primary.cloudTotal), kind: 'line', strokeWidth: 2.6 },
                   ]}
                 />
               ) : (
                 <>
-                  <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Total cloud cover" series={[{ label: 'Total cloud', color: 'var(--c-text)', values: slice(primary.cloudTotal) }]} />
-                  <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+                  <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Total cloud cover" series={[{ label: 'Total cloud', color: 'var(--c-text)', values: slice(primary.cloudTotal), strokeWidth: 2.6 }]} />
+                  <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>
                     This model provides total cloud only.
                   </p>
                 </>
@@ -220,23 +224,22 @@ export function WeatherPage() {
             </Card>
           </Section>
 
-          <div className="grid-3">
-            <Section title="Temperature" id="temp">
-              <Card>
+          <Section title="Temperature, wind & precipitation" id="temp">
+            <div className="grid-3">
+              <Card headingLevel={3} eyebrow="°C" title="Temperature">
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
                   unit="°"
+                  zeroLine
                   label="Temperature and feels-like temperature"
                   series={[
-                    { label: 'Temperature', color: 'var(--c-amber)', values: slice(primary.temperature) },
-                    { label: 'Feels like', color: 'var(--c-ice)', values: slice(primary.apparentTemperature), dashed: true },
+                    { label: 'Temperature', color: 'var(--c-amber)', values: slice(primary.temperature), strokeWidth: 2.3 },
+                    { label: 'Feels like', color: 'var(--c-ice)', values: slice(primary.apparentTemperature), dash: '6 4' },
                   ]}
                 />
               </Card>
-            </Section>
-            <Section title="Wind" id="wind">
-              <Card>
+              <Card headingLevel={3} eyebrow="m/s" title="Wind">
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
@@ -244,25 +247,23 @@ export function WeatherPage() {
                   min={0}
                   label="Wind speed and gusts, metres per second"
                   series={[
-                    { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust) },
-                    { label: 'Wind', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dashed: true },
+                    { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust), strokeWidth: 2.3 },
+                    { label: 'Wind', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dash: '5 4' },
                   ]}
                 />
               </Card>
-            </Section>
-            <Section title="Precipitation" id="precip">
-              <Card>
+              <Card headingLevel={3} eyebrow="mm/h" title="Precipitation">
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
-                  unit=" mm/h"
+                  unit=" mm"
                   min={0}
                   label="Precipitation, millimetres per hour"
-                  series={[{ label: 'Precipitation', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar' }]}
+                  series={[{ label: 'Precipitation', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar', pattern: 'hatch' }]}
                 />
               </Card>
-            </Section>
-          </div>
+            </div>
+          </Section>
 
           <section className="section" id="table" aria-labelledby="table-title">
             <h2 className="visually-hidden" id="table-title">Hour table</h2>

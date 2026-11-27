@@ -109,7 +109,10 @@ export function ForecastPage() {
           <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
             <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-ice)' }} />Kp &lt; 4</span>
             <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-aurora)' }} />Kp 4 (active)</span>
-            <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-amber)' }} />Kp ≥ 5 (storm)</span>
+            <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-amber)', borderTop: '2px solid var(--c-text)' }} />Kp ≥ 5 (storm)</span>
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-obs" />Observed</span>
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-est" />Estimated</span>
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-pred" />Predicted</span>
           </div>
         </Card>
       </Section>

@@ -49,9 +49,9 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
   const verdict = solarWindVerdict(summary);
 
   return (
-    <div className="grid-3">
+    <div className="sw-grid">
       <Card eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={verdict}>
-        <Sparkline values={samples.map((s) => s.bz ?? null)} zero label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
+        <Sparkline values={samples.map((s) => s.bz ?? null)} zero southwardHint label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
           {summary.summary}
         </p>
@@ -93,7 +93,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
                 <li key={m.code} className={m.code === nearest?.code ? 'mag-list__nearest' : undefined} title={`${m.name}: hourly range ${m.rx ?? '—'} nT, threshold ${m.threshold} nT${m.thresholdPublished ? '' : ' (interpolated)'}`}>
                   <span className="mag-list__name">
                     {m.name}
-                    {m.code === nearest?.code ? <span className="subtle"> · nearest</span> : null}
+                    {m.code === nearest?.code ? <span className="mag-list__near-tag">nearest</span> : null}
                   </span>
                   <span className="mag-list__bar" aria-hidden="true">
                     <span style={{ width: `${(ratio / 1.5) * 100}%`, background: ratio >= 1 ? 'var(--c-aurora)' : 'var(--c-ice)' }} />

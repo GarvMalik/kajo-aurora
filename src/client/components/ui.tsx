@@ -76,9 +76,10 @@ export function ConfidenceBadge({ level, compact = false }: { level: Confidence;
 
 export function CategoryMeter({ category, label = true }: { category: HourCategory; label?: boolean }) {
   const rank = categoryRankOf(category);
+  const aria = rank >= 0 ? `Outlook: ${categoryLabel(category)} (${rank + 1} of 5)` : `Outlook: ${categoryLabel(category)}`;
   return (
     <div className="stack-sm" style={{ gap: 6 }}>
-      <div className="meter" data-rank={rank} role="img" aria-label={`Outlook: ${categoryLabel(category)} (${rank + 1} of 5)`}>
+      <div className="meter" data-rank={rank} data-state={category === 'too-bright' ? 'bright' : undefined} role="img" aria-label={aria}>
         <i />
         <i />
         <i />

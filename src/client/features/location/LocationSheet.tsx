@@ -194,10 +194,12 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
 
         {query.trim().length >= 2 ? (
           <div className="stack-sm">
-            <ul className="loc-list">
-              {coordPlace ? row(coordPlace, 'Coordinates') : null}
-              {local.map((p) => row(p))}
-            </ul>
+            {coordPlace || local.length > 0 ? (
+              <ul className="loc-list">
+                {coordPlace ? row(coordPlace, 'Coordinates') : null}
+                {local.map((p) => row(p))}
+              </ul>
+            ) : null}
             {coords && !coordsSupported ? (
               <p role="status" style={{ color: 'var(--c-amber)' }}>
                 {coordsValid

@@ -142,7 +142,7 @@ export function ComparePage() {
           const saved = prefs.favourites.some((f) => f.id === p.id);
           return (
             <li key={p.id} className="compare-card" aria-current={p.id === place.id ? 'true' : undefined}>
-              <button type="button" className="compare-tile compare-card__main" onClick={() => open(p)} aria-label={`Open tonight’s outlook for ${p.name}`}>
+              <button type="button" className={`compare-tile compare-card__main ${p.id === place.id ? 'is-active' : ''}`} onClick={() => open(p)} aria-label={`Open tonight’s outlook for ${p.name}`}>
                 <span className="row" style={{ justifyContent: 'space-between', gap: 'var(--s-2)' }}>
                   <span className="compare-tile__name">
                     {order === 'best' && o ? <span className="subtle tabular">{rank + 1}. </span> : null}
@@ -195,23 +195,26 @@ export function ComparePage() {
               return (
                 <tr key={p.id} aria-current={p.id === place.id ? 'true' : undefined}>
                   <th scope="row">
-                    <button type="button" className="link-btn" onClick={() => open(p)}>
-                      {p.name}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--sm"
-                      onClick={() => toggleFavouriteWithFeedback(p)}
-                      aria-pressed={prefs.favourites.some((f) => f.id === p.id)}
-                      aria-label={`Saved place: ${p.name}`}
-                    >
-                      <Icon name="star" size={14} fill={prefs.favourites.some((f) => f.id === p.id) ? 'currentColor' : 'none'} />
-                    </button>
-                    {p.id === place.id ? (
-                      <span className="subtle" style={{ fontSize: 'var(--fs-xs)', marginLeft: 6 }}>
-                        current
-                      </span>
-                    ) : null}
+                    <span className="row" style={{ gap: 'var(--s-2)' }}>
+                      <button type="button" className="link-btn" onClick={() => open(p)}>
+                        {p.name}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        style={{ width: 32, minHeight: 32, padding: 0 }}
+                        onClick={() => toggleFavouriteWithFeedback(p)}
+                        aria-pressed={prefs.favourites.some((f) => f.id === p.id)}
+                        aria-label={`Saved place: ${p.name}`}
+                      >
+                        <Icon name="star" size={14} fill={prefs.favourites.some((f) => f.id === p.id) ? 'currentColor' : 'none'} />
+                      </button>
+                      {p.id === place.id ? (
+                        <span className="subtle" style={{ fontSize: 'var(--fs-xs)', fontWeight: 500 }}>
+                          current
+                        </span>
+                      ) : null}
+                    </span>
                   </th>
                   {o ? (
                     <>
@@ -241,8 +244,8 @@ export function ComparePage() {
           </tbody>
         </table>
       </div>
-      <Card className="card--quiet" headingLevel={2} eyebrow="How to read this" title="Same rules everywhere" as="div">
-        <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
+      <Card className="card--quiet" headingLevel={2} eyebrow="How to read this" title="Same rules everywhere" as="div" style={{ marginTop: 'var(--s-6)' }}>
+        <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
           Every place uses the same space-weather data, but activity is evaluated at each latitude and the sky forecast is fetched separately. A place further
           north usually has stronger activity; whether you can see it still depends on its clouds.
         </p>

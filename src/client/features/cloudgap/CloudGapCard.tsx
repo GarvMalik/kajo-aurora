@@ -34,8 +34,8 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
                   <ConfidenceBadge level={c.confidence} />
                 </span>
                 {c.safetyNotes.map((n) => (
-                  <span key={n} className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                    <Icon name="alert" size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> {n}
+                  <span key={n} className="subtle" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 'var(--fs-xs)' }}>
+                    <Icon name="alert" size={13} style={{ flex: 'none', marginTop: 2 }} /> <span>{n}</span>
                   </span>
                 ))}
               </div>

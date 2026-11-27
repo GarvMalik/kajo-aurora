@@ -112,6 +112,7 @@ svg {
   background: var(--c-surface-3);
   border-radius: var(--r-sm);
   color: var(--c-text);
+  text-decoration: none;
 }
 
 .skip-link:focus {
@@ -164,7 +165,7 @@ svg {
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--s-4) var(--s-4) calc(var(--nav-h) + var(--s-12) + var(--safe-bottom));
+  padding: var(--s-4) var(--s-4) var(--s-10);
 }
 
 @media (min-width: 900px) {
@@ -205,6 +206,10 @@ svg {
 .prose {
   max-width: 68ch;
   color: var(--c-text-2);
+}
+
+.prose > :first-child {
+  margin-top: 0;
 }
 
 .prose p + p,

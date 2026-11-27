@@ -9,7 +9,7 @@ import { formatHM } from '../../../engine/time.ts';
 import { toast } from '../../state/toast.ts';
 import { useReports } from '../../hooks/useData.ts';
 
-const INTENSITY = ['faint', 'weak', 'moderate', 'bright', 'very bright'];
+const INTENSITY = ['1 Faint', '2 Weak', '3 Moderate', '4 Bright', '5 Intense'];
 const WHEN_CHIPS = [
   { value: '0', label: 'Now' },
   { value: '15', label: '15 min ago' },
@@ -151,7 +151,7 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
                 label="Perceived intensity"
                 value={String(intensity)}
                 onChange={(v) => setIntensity(Number(v))}
-                options={INTENSITY.map((l, i) => ({ value: String(i + 1), label: l.replace('very bright', 'very') , title: l }))}
+                options={INTENSITY.map((l, i) => ({ value: String(i + 1), label: l, title: l }))}
               />
             </div>
           </>
@@ -188,22 +188,24 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
             </div>
           ) : null}
         </div>
-        <label className="switch">
-          <span className="switch__text">
-            <span>Attach approximate location</span>
-            <span className="switch__hint">{place.name}, rounded to a ~10 km cell.</span>
-          </span>
-          <input type="checkbox" checked={attachLocation} onChange={(e) => setAttachLocation(e.target.checked)} />
-        </label>
-        {reportsEnabled ? (
+        <div>
           <label className="switch">
             <span className="switch__text">
-              <span>Share anonymously with the community map</span>
-              <span className="switch__hint">No account, no IP stored. Only time, yes/no, visibility, intensity and the ~10 km cell.</span>
+              <span>Attach approximate location</span>
+              <span className="switch__hint">{place.name}, rounded to a ~10 km cell.</span>
             </span>
-            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+            <input type="checkbox" checked={attachLocation} onChange={(e) => setAttachLocation(e.target.checked)} />
           </label>
-        ) : null}
+          {reportsEnabled ? (
+            <label className="switch">
+              <span className="switch__text">
+                <span>Share anonymously with the community map</span>
+                <span className="switch__hint">No account, no IP stored. Only time, yes/no, visibility, intensity and the ~10 km cell.</span>
+              </span>
+              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+            </label>
+          ) : null}
+        </div>
         {status ? (
           <Notice tone={status.tone} live>
             {status.text}

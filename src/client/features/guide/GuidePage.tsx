@@ -29,7 +29,7 @@ export function GuidePage() {
         <div className="grid-3">
           <Card eyebrow="Dark adaptation" title="Give your eyes 15–20 minutes">
             <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
-              Avoid white screens and torches. Kajo’s night-vision mode (the goggles button at the top of every page) turns the app red to protect your dark-adapted eyes.
+              Avoid white screens and torches. Kajo’s night-vision mode (the Night mode button at the top of every page) turns the app red to protect your dark-adapted eyes.
             </p>
           </Card>
           <Card eyebrow="Where to look" title="Usually north">

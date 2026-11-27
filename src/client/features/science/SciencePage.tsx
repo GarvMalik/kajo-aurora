@@ -150,14 +150,16 @@ export function SciencePage() {
         <SourceChips sources={sources} now={now} />
         <div style={{ marginTop: 'var(--s-4)' }}>
           <Disclosure summary="Providers, licences and attribution" icon="book">
-            <ul className="prose">
-              <li><strong>NOAA SWPC</strong> — OVATION aurora model, real-time solar wind (SOLAR-1/IMAP/ACE), Kp observed and forecast, alerts. US public domain.</li>
-              <li><strong>Finnish Meteorological Institute</strong> — IMAGE magnetometers and weather observations. CC BY 4.0.</li>
-              <li><strong>MET Norway</strong> — Locationforecast (MetCoOp MEPS). NLOD 2.0 / CC BY 4.0: “Data from MET Norway”.</li>
-              <li><strong>Open-Meteo</strong> — MET Nordic, ECMWF IFS and DWD ICON forecasts and geocoding (GeoNames). CC BY 4.0; free tier for non-commercial use.</li>
-              <li><strong>OpenFreeMap / OpenStreetMap</strong> — map tiles. © OpenStreetMap contributors (ODbL).</li>
-              <li><strong>astronomy-engine</strong> (MIT) — Sun and Moon positions.</li>
-            </ul>
+            <div className="prose">
+              <ul>
+                <li><strong>NOAA SWPC</strong> — OVATION aurora model, real-time solar wind (SOLAR-1/IMAP/ACE), Kp observed and forecast, alerts. US public domain.</li>
+                <li><strong>Finnish Meteorological Institute</strong> — IMAGE magnetometers and weather observations. CC BY 4.0.</li>
+                <li><strong>MET Norway</strong> — Locationforecast (MetCoOp MEPS). NLOD 2.0 / CC BY 4.0: “Data from MET Norway”.</li>
+                <li><strong>Open-Meteo</strong> — MET Nordic, ECMWF IFS and DWD ICON forecasts and geocoding (GeoNames). CC BY 4.0; free tier for non-commercial use.</li>
+                <li><strong>OpenFreeMap / OpenStreetMap</strong> — map tiles. © OpenStreetMap contributors (ODbL).</li>
+                <li><strong>astronomy-engine</strong> (MIT) — Sun and Moon positions.</li>
+              </ul>
+            </div>
           </Disclosure>
         </div>
         <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-4)' }}>

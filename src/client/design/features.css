@@ -183,7 +183,7 @@
   margin: var(--s-4) 0;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 720px) {
   .dims {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -192,9 +192,9 @@
 .dim {
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
-  min-height: 132px;
-  padding: var(--s-4) var(--s-4);
+  gap: var(--s-2);
+  min-height: 140px;
+  padding: var(--s-4);
   border-radius: var(--r-lg);
   border: 1px solid var(--c-line);
   background: var(--c-surface);
@@ -227,7 +227,7 @@
 }
 
 .dim__label {
-  margin-top: var(--s-2);
+  margin-top: var(--s-1);
   font-size: var(--fs-xl);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -235,9 +235,8 @@
 
 .dim__later {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-2);
-  margin: calc(-1 * var(--s-2)) 0 var(--s-3);
   font-size: var(--fs-sm);
   color: var(--c-text-2);
 }
@@ -245,12 +244,12 @@
 .dim__later svg {
   color: var(--c-ice);
   flex: none;
+  margin-top: 3px;
 }
 
 .dim__detail {
   font-size: var(--fs-sm);
   color: var(--c-text-2);
-  margin-bottom: var(--s-3);
 }
 
 /* ================================================================== Night strip */
@@ -293,11 +292,33 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  height: 92px;
-  padding: 0 0 18px;
+  height: 96px;
+  padding: 0 0 22px;
   border: 0;
   border-radius: 3px;
   color: inherit;
+  overflow: hidden;
+}
+
+/* Non-colour sky-state cues (daylight micro-stripes, twilight dotted top band). */
+.strip__col[data-sky='day']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 22px 0;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-text) 14%, transparent) 0 1px, transparent 1px 5px);
+  pointer-events: none;
+}
+
+.strip__col[data-sky='civil']::before,
+.strip__col[data-sky='nautical']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-top: 2px dotted color-mix(in srgb, var(--c-text-2) 55%, transparent);
+  pointer-events: none;
 }
 
 button.strip__col {
@@ -310,32 +331,119 @@ button.strip__col {
 }
 
 .strip__bar {
-  width: 70%;
-  max-width: 22px;
+  width: 68%;
+  max-width: 24px;
   border-radius: 3px 3px 1px 1px;
-  /* Dark ring keeps even the lowest category ≥ 3:1 against twilight/day shading. */
-  box-shadow: 0 0 0 2px var(--viz-dark);
+  border: 1px solid color-mix(in srgb, var(--c-text) 18%, transparent);
+  border-bottom: 0;
   position: relative;
   z-index: var(--z-raised);
   transition: height var(--dur-3) var(--ease-out);
 }
 
+.strip__bar--stub {
+  background: transparent;
+  border: 1.5px dashed var(--cat-bright);
+  border-radius: 2px;
+}
+
+.strip__bar--high {
+  border-top: 2px solid var(--c-text);
+}
+
+.strip__peak {
+  position: absolute;
+  top: 4px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--c-text);
+  z-index: var(--z-raised);
+  pointer-events: none;
+}
+
+/* 45° diagonal cloud stripes: readable in colourblind mode and 1-colour red night-vision. */
 .strip__cloud {
   position: absolute;
-  inset: 0 0 18px 0;
-  background: linear-gradient(180deg, rgba(197, 207, 224, 0.5), rgba(154, 169, 196, 0.2));
+  inset: 0 0 22px 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--viz-cloud) 58%, transparent) 0 2px,
+    transparent 2px 7px
+  );
   pointer-events: none;
 }
 
 :root[data-night-vision='true'] .strip__cloud {
-  background: rgba(168, 68, 60, 0.4);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c-text-2) 52%, transparent) 0 2px,
+    transparent 2px 7px
+  );
 }
 
 .strip__hour {
   position: absolute;
-  bottom: 2px;
+  bottom: 3px;
   font-size: var(--fs-2xs);
-  color: var(--c-text);
+  line-height: 1.2;
+  color: var(--c-text-2);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.strip__hour.is-now {
+  color: var(--c-bg);
+  background: var(--c-text);
+  font-weight: 700;
+}
+
+/* Pattern-matched legend swatches */
+.legend__swatch--cloud {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--viz-cloud) 80%, transparent) 0 2px,
+    var(--viz-dark) 2px 5px
+  );
+  border: 1px solid var(--c-line-2);
+}
+.legend__swatch--twilight {
+  background: var(--viz-twilight);
+  border: 1px solid var(--c-line-2);
+  border-top: 2px dotted var(--c-text-2);
+}
+.legend__swatch--dark {
+  background: var(--viz-dark);
+  border: 1px solid var(--c-line-2);
+}
+.legend__swatch--naut {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--c-text) 35%, transparent) 1px, transparent 1px),
+    var(--viz-twilight);
+  background-size: 5px 5px;
+  border: 1px solid var(--c-line-2);
+}
+.legend__swatch--civil {
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-text) 32%, transparent) 0 1px, transparent 1px 4px),
+    color-mix(in srgb, var(--viz-day) 60%, var(--viz-twilight));
+  border: 1px solid var(--c-line-2);
+}
+.legend__swatch--day {
+  background:
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-text) 38%, transparent) 0 1.5px, transparent 1.5px 4.5px),
+    var(--viz-day);
+  border: 1px solid var(--c-line-2);
+}
+.legend__swatch--kp-obs {
+  background: var(--c-ice);
+}
+.legend__swatch--kp-est {
+  background: transparent;
+  border: 1.5px solid var(--c-ice);
+}
+.legend__swatch--kp-pred {
+  background: repeating-linear-gradient(135deg, var(--c-ice) 0 2px, transparent 2px 4.5px);
+  border: 1.5px dashed var(--c-ice);
 }
 
 /* ================================================================== Timeline */
@@ -411,6 +519,46 @@ button.strip__col {
   transition: left var(--dur-2) var(--ease-out);
 }
 
+.timeline__hover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--c-hover-tint);
+  border-left: 1px solid var(--c-line-2);
+  border-right: 1px solid var(--c-line-2);
+  pointer-events: none;
+}
+
+.timeline__axis {
+  position: absolute;
+  left: 5px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--c-text-3);
+  background: color-mix(in srgb, var(--c-bg-2) 78%, transparent);
+  padding: 1px 4px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: var(--z-raised);
+}
+
+.timeline__axis--top {
+  top: 3px;
+}
+
+.timeline__axis--mid {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.timeline__axis--bot {
+  bottom: 3px;
+}
+
+.timeline__sky-legend {
+  padding-top: 2px;
+}
+
 .timeline__conf,
 .timeline__hours {
   display: grid;
@@ -446,7 +594,21 @@ button.strip__col {
 }
 
 .hour-detail {
-  margin-top: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+.hour-detail .grid-3 > .stack-sm + .stack-sm {
+  border-top: 1px solid var(--c-line);
+  padding-top: var(--s-3);
+}
+
+@media (min-width: 720px) {
+  .hour-detail .grid-3 > .stack-sm + .stack-sm {
+    border-top: 0;
+    padding-top: 0;
+    border-left: 1px solid var(--c-line);
+    padding-left: var(--s-4);
+  }
 }
 
 .hour-detail__notes {
@@ -461,13 +623,47 @@ button.strip__col {
 }
 
 /* ================================================================== Kp */
+.kp-wrap {
+  position: relative;
+}
+
+.kp-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kp-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--c-line-2);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kp-guide--storm {
+  border-top-style: solid;
+  border-top-color: color-mix(in srgb, var(--c-amber) 45%, var(--c-line));
+}
+
+.kp-guide span {
+  font-size: 10px;
+  line-height: 1;
+  padding: 1px 4px;
+  margin-top: -11px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  color: var(--c-text-3);
+}
+
 .kp {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(18px, 1fr);
+  grid-auto-columns: minmax(20px, 1fr);
   gap: 3px;
-  height: 160px;
-  padding-top: 30px;
+  height: 164px;
   align-items: end;
   overflow-x: auto;
 }
@@ -478,6 +674,7 @@ button.strip__col {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  padding-top: 28px;
   padding-bottom: 18px;
 }
 
@@ -492,11 +689,21 @@ button.strip__col {
 }
 .kp__bar[data-level='storm'] {
   background: var(--c-amber);
+  border-top: 2.5px solid var(--c-text);
 }
 
 .kp__col.is-estimated .kp__bar {
   background: transparent;
   border: 1.5px solid var(--c-ice);
+}
+
+.kp__col.is-estimated .kp__bar[data-level='active'] {
+  border-color: var(--c-aurora);
+}
+
+.kp__col.is-estimated .kp__bar[data-level='storm'] {
+  border-color: var(--c-amber);
+  border-top-width: 2.5px;
 }
 
 .kp__col.is-predicted .kp__bar {
@@ -525,19 +732,20 @@ button.strip__col {
 .kp__day {
   position: absolute;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
   font-size: var(--fs-2xs);
   white-space: nowrap;
 }
 
 .kp__now {
+  left: 50%;
+  transform: translateX(-50%);
   color: var(--c-focus);
   font-weight: 700;
-  top: 14px;
+  top: 13px;
 }
 
 .kp__day {
+  left: 3px;
   color: var(--c-text-2);
 }
 
@@ -554,6 +762,20 @@ button.strip__col {
   color: var(--c-text-3);
 }
 
+/* ================================================================== Sparkline */
+.spark {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spark__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-2xs);
+}
+
 /* ================================================================== Hourly chart */
 .hchart {
   margin: 0;
@@ -564,7 +786,7 @@ button.strip__col {
 
 .hchart__plot {
   position: relative;
-  padding-left: 40px;
+  padding: 8px 0 6px 50px;
 }
 
 .hchart__plot svg {
@@ -575,6 +797,8 @@ button.strip__col {
 .hchart__ticks span {
   position: absolute;
   left: 0;
+  width: 44px;
+  text-align: right;
   transform: translateY(-50%);
   font-size: var(--fs-2xs);
   color: var(--c-text-3);
@@ -584,7 +808,7 @@ button.strip__col {
 .hchart__x {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  padding-left: 40px;
+  padding-left: 50px;
   font-size: var(--fs-2xs);
   color: var(--c-text-3);
 }
@@ -616,25 +840,45 @@ button.strip__col {
   border-top: 1px solid var(--c-line);
 }
 
+.sw-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 960px) {
+  .sw-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .mag-list {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--fs-xs);
 }
 
 .mag-list li {
   display: grid;
-  grid-template-columns: 82px 1fr 44px;
+  grid-template-columns: minmax(96px, 1.15fr) minmax(72px, 1fr) minmax(52px, auto);
   align-items: center;
   gap: var(--s-2);
 }
 
 .mag-list__name {
   color: var(--c-text-2);
+  line-height: 1.25;
+}
+
+.mag-list__near-tag {
+  display: block;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--c-text-3);
 }
 
 .mag-list__bar {
@@ -664,6 +908,11 @@ button.strip__col {
 }
 
 .formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
   font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -679,7 +928,6 @@ button.strip__col {
   border-radius: var(--r-sm);
   background: var(--c-surface-2);
   border: 1px solid var(--c-line);
-  margin: 0 0.15em;
   white-space: nowrap;
 }
 
@@ -721,6 +969,7 @@ button.strip__col {
   grid-auto-columns: minmax(170px, 1fr);
   gap: var(--s-3);
   overflow-x: auto;
+  padding-top: 2px;
   padding-bottom: var(--s-2);
   scroll-snap-type: x mandatory;
 }
@@ -793,7 +1042,7 @@ button.strip__col {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  padding: var(--s-4) var(--s-4) calc(var(--nav-h) + var(--s-8) + var(--safe-bottom));
+  padding: var(--s-4) var(--s-4) var(--s-6);
   background: var(--c-bg);
   border-top: 1px solid var(--c-line);
   overflow-y: auto;
@@ -813,6 +1062,11 @@ button.strip__col {
   gap: var(--s-2);
 }
 
+.map-panel__section + .map-panel__section {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-line);
+}
+
 .map-toggles {
   display: flex;
   flex-direction: column;
@@ -824,6 +1078,8 @@ button.strip__col {
   align-items: center;
   gap: var(--s-2);
   min-height: 36px;
+  padding-inline: var(--s-2);
+  margin-inline: calc(-1 * var(--s-2));
   font-size: var(--fs-sm);
 }
 
@@ -842,22 +1098,44 @@ button.strip__col {
 
 .map-legend__ramp {
   width: 72px;
-  height: 8px;
+  height: 10px;
   border-radius: 4px;
   flex: none;
+  border: 1px solid var(--c-line);
 }
 
 .map-legend__ramp--aurora {
-  background: linear-gradient(90deg, rgba(114, 227, 180, 0.1), rgba(114, 227, 180, 0.75), rgba(184, 137, 240, 0.85));
+  background:
+    repeating-linear-gradient(90deg, transparent 0 17px, color-mix(in srgb, var(--c-text) 30%, transparent) 17px 18px),
+    linear-gradient(90deg, rgba(114, 227, 180, 0.12), rgba(114, 227, 180, 0.78), rgba(184, 137, 240, 0.88));
 }
 
-.map-legend__ramp--cloud {
-  background: linear-gradient(90deg, #0f2a3d, #5c6a87, #c5cfe0);
+:root[data-night-vision='true'] .map-legend__ramp--aurora {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 17px, color-mix(in srgb, var(--c-text) 35%, transparent) 17px 18px),
+    linear-gradient(90deg, rgba(255, 90, 80, 0.08), rgba(255, 110, 98, 0.55), #ff8a7d);
 }
 
-:root[data-night-vision='true'] .map-legend__ramp--aurora,
-:root[data-night-vision='true'] .map-legend__ramp--cloud {
-  background: linear-gradient(90deg, #3a0a08, #c94d43);
+.map-legend__oktas {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 72px;
+  flex: none;
+}
+
+.map-legend__markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  font-size: var(--fs-2xs);
+  color: var(--c-text-3);
+}
+
+.map-legend__marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .map-pick {
@@ -867,37 +1145,64 @@ button.strip__col {
   border: 1px solid var(--c-line);
 }
 
-.maplibregl-ctrl-attrib {
-  font-size: 10px;
-  background: color-mix(in srgb, var(--c-bg) 75%, transparent) !important;
-  color: var(--c-text-3);
+/* Higher specificity beats lazy-loaded maplibre-gl.css (injected after features.css). */
+.map-page .maplibregl-ctrl-attrib,
+.map-page .maplibregl-ctrl-attrib.maplibregl-compact {
+  font-size: 11px;
+  background-color: color-mix(in srgb, var(--c-bg) 90%, transparent) !important;
+  color: var(--c-text-2) !important;
+  border: 1px solid var(--c-line);
 }
 
-.maplibregl-ctrl-attrib a {
-  color: var(--c-text-2);
+.map-page .maplibregl-ctrl-attrib a {
+  color: var(--c-text) !important;
 }
 
-.maplibregl-ctrl-group {
+.map-page .maplibregl-ctrl-group {
   background: var(--c-surface-2) !important;
   border: 1px solid var(--c-line-2);
 }
 
-.maplibregl-ctrl-group button + button {
+.map-page .maplibregl-ctrl-group button + button {
   border-top-color: var(--c-line-2) !important;
 }
 
-.maplibregl-ctrl-icon {
+.map-page .maplibregl-ctrl-group button:focus,
+.map-page .maplibregl-ctrl-attrib-button:focus {
+  box-shadow: none !important;
+}
+
+.map-page .maplibregl-ctrl-group button:focus-visible,
+.map-page .maplibregl-ctrl-attrib-button:focus-visible {
+  outline: 2px solid var(--c-focus) !important;
+  outline-offset: 2px;
+}
+
+.map-page .maplibregl-ctrl-icon {
   filter: invert(0.85);
 }
 
-.maplibregl-ctrl-attrib-button {
-  /* Transparent so the filter only recolours the icon, not a background. */
-  background-color: transparent !important;
-  filter: invert(0.85);
+/* Replace MapLibre's inverted black-disc SVG with a crisp, token-coloured "i" button (no white disc or amber focus halo). */
+.map-page .maplibregl-ctrl-attrib-button,
+.map-page .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  background-image: none !important;
+  background-color: var(--c-surface-2) !important;
+  border: 1px solid var(--c-line-2) !important;
+  border-radius: 50%;
+  color: var(--c-text-2) !important;
+  display: grid !important;
+  place-items: center !important;
+  filter: none !important;
 }
 
-:root[data-night-vision='true'] .maplibregl-ctrl-attrib-button {
-  filter: invert(1) sepia(1) saturate(8) hue-rotate(-35deg) brightness(0.75);
+.map-page .maplibregl-ctrl-attrib-button::before {
+  content: 'i';
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1;
+  color: currentColor;
 }
 
 /* ================================================================== Tonight spacing */
@@ -905,17 +1210,24 @@ button.strip__col {
   margin-top: 0;
 }
 
-@media (max-width: 559px) {
+.tonight__grid {
+  align-items: start;
+}
+
+.tonight__disclosures {
+  margin-top: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+@media (max-width: 719px) {
   .dim {
     min-height: 0;
     padding: var(--s-3) var(--s-4);
   }
   .dim__label {
     font-size: var(--fs-lg);
-    margin-top: var(--s-1);
-  }
-  .dim__detail {
-    margin-bottom: var(--s-2);
   }
 }
 
@@ -926,13 +1238,17 @@ button.strip__col {
   --glow-b: rgba(90, 10, 6, 0.25);
 }
 
-:root[data-night-vision='true'] .maplibregl-ctrl-icon {
+:root[data-night-vision='true'] .map-page .maplibregl-ctrl-icon {
   /* Re-colour MapLibre's dark icons to dim red instead of inverting them to white. */
   filter: invert(1) sepia(1) saturate(8) hue-rotate(-35deg) brightness(0.75);
 }
 
 :root[data-night-vision='true'] .strip__hour {
   color: var(--c-text);
+}
+
+:root[data-night-vision='true'] .strip__hour.is-now {
+  color: var(--c-bg);
 }
 
 /* ================================================================== Tonight: audit v3 */
@@ -1015,11 +1331,12 @@ button.strip__col {
   position: absolute;
   left: var(--s-3);
   right: var(--s-3);
-  bottom: calc(var(--s-3) + 22px);
+  bottom: calc(var(--s-3) + 26px);
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3);
+  gap: var(--s-2) var(--s-3);
   padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--c-surface) 94%, transparent);
@@ -1028,7 +1345,7 @@ button.strip__col {
   backdrop-filter: blur(8px);
 }
 .map-pick-overlay > .stack-sm {
-  flex: 1 1 auto;
+  flex: 1 1 140px;
 }
 @media (min-width: 900px) {
   .map-pick-overlay {
@@ -1037,11 +1354,12 @@ button.strip__col {
   }
 }
 .map-steps {
-  align-self: flex-start;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
 }
 .map-steps button {
-  min-height: 40px;
-  min-width: 56px;
+  min-height: 38px;
 }
 
 /* Compare: ranked cards on phones, full table from 720 px (UX-6). */
@@ -1055,7 +1373,7 @@ button.strip__col {
 .compare-card {
   display: flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: var(--s-2);
 }
 .compare-card__main {
   flex: 1 1 auto;

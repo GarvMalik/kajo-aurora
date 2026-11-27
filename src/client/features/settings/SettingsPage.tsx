@@ -265,7 +265,7 @@ export function SettingsPage() {
                     <td>{s.saw ? `Seen (${s.visibility === 'naked-eye' ? 'naked eye' : 'camera only'}, ${s.intensity}/5)` : 'Looked — none seen'}</td>
                     <td>{s.placeName ?? '—'}</td>
                     <td>{s.shared ? <Pill tone="info">shared</Pill> : 'private'}</td>
-                    <td>
+                    <td className="table__action">
                       <button type="button" className="btn btn--ghost btn--icon" aria-label="Delete sighting" onClick={() => deleteSighting(s.id)}>
                         <Icon name="trash" size={16} />
                       </button>
@@ -276,13 +276,15 @@ export function SettingsPage() {
             </table>
           </div>
         )}
-        <label className="switch" style={{ marginTop: 'var(--s-3)' }}>
-          <span className="switch__text">
-            <span>Offer anonymous sharing by default</span>
-            <span className="switch__hint">Only applies if this deployment has community reports enabled.</span>
-          </span>
-          <input type="checkbox" checked={prefs.shareReports} onChange={(e) => preferences.set({ shareReports: e.target.checked })} />
-        </label>
+        <Card style={{ marginTop: 'var(--s-4)' }}>
+          <label className="switch">
+            <span className="switch__text">
+              <span>Offer anonymous sharing by default</span>
+              <span className="switch__hint">Only applies if this deployment has community reports enabled.</span>
+            </span>
+            <input type="checkbox" checked={prefs.shareReports} onChange={(e) => preferences.set({ shareReports: e.target.checked })} />
+          </label>
+        </Card>
       </Section>
 
       <Section title="Privacy & data" id="privacy">
@@ -296,30 +298,37 @@ export function SettingsPage() {
             <button type="button" className="btn btn--sm" onClick={exportData}>
               <Icon name="download" size={14} /> Export my data
             </button>
-            {confirmClear ? (
-              <>
-                <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>Delete all saved places, settings, sightings and history from this browser?</span>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--danger"
-                  onClick={() => {
-                    clearAllLocalData();
-                    setConfirmClear(false);
-                    toast.show({ message: 'All local data deleted from this browser' });
-                  }}
-                >
-                  Yes, delete
-                </button>
-                <button type="button" className="btn btn--sm btn--ghost" onClick={() => setConfirmClear(false)}>Cancel</button>
-              </>
-            ) : (
+            {!confirmClear ? (
               <button type="button" className="btn btn--sm btn--ghost" onClick={() => setConfirmClear(true)}>
                 <Icon name="trash" size={14} /> Delete all local data
               </button>
-            )}
+            ) : null}
             <span className="spacer" />
             <Link to="/privacy">Privacy policy</Link>
           </div>
+          {confirmClear ? (
+            <div style={{ marginTop: 'var(--s-3)' }}>
+              <Notice tone="warning">
+                <div className="stack-sm">
+                  <span>Delete all saved places, settings, sightings and history from this browser?</span>
+                  <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
+                    <button
+                      type="button"
+                      className="btn btn--sm btn--danger"
+                      onClick={() => {
+                        clearAllLocalData();
+                        setConfirmClear(false);
+                        toast.show({ message: 'All local data deleted from this browser' });
+                      }}
+                    >
+                      Yes, delete
+                    </button>
+                    <button type="button" className="btn btn--sm btn--ghost" onClick={() => setConfirmClear(false)}>Cancel</button>
+                  </div>
+                </div>
+              </Notice>
+            </div>
+          ) : null}
         </Card>
       </Section>
 

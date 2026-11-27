@@ -60,16 +60,24 @@ export function TonightPage() {
       <Dimensions outlook={outlook} />
 
       <Card className="night-card" headingLevel={2} eyebrow={`${formatDay(outlook.night.windowStart, place.timezone)} → ${formatDay(outlook.night.windowEnd, place.timezone)}`} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
-        <NightStrip hours={outlook.hours} tz={place.timezone} onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)} />
+        <NightStrip
+          hours={outlook.hours}
+          tz={place.timezone}
+          currentTime={outlook.current?.time}
+          peakTime={outlook.bestWindow?.peak}
+          onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)}
+        />
         <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Higher bar = more favourable</span>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-cloud)', opacity: 0.6 }} />Haze = cloud</span>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-twilight)' }} />Twilight</span>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-dark)', border: '1px solid var(--c-line-2)' }} />Dark</span>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Bar height = viewing chance</span>
+          <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Stripes = cloud cover</span>
+          <span className="legend__item"><span className="legend__swatch legend__swatch--twilight" />Twilight</span>
+          <span className="legend__item"><span className="legend__swatch legend__swatch--dark" />Dark sky</span>
+          {outlook.bestWindow ? <span className="legend__item">★ Peak hour</span> : null}
+          <span className="legend__item subtle">Tap any hour for details</span>
         </div>
       </Card>
 
-      <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
+      <div className="grid-2 tonight__grid" style={{ marginTop: 'var(--s-4)' }}>
         <WhyCard outlook={outlook} />
         <div className="stack">
           <CloudGapCard compact />
@@ -88,44 +96,46 @@ export function TonightPage() {
 
       <ComparePreview />
 
-      <section className="section" id="sw-now" aria-labelledby="sw-now-title">
-        <h2 className="visually-hidden" id="sw-now-title">
-          Space weather now
-        </h2>
-        <Disclosure summary={<SpaceWeatherSummaryLine spaceWeather={spaceWeather} />} icon="aurora" defaultOpen={(swAlerts ?? 0) > 0}>
-          <SpaceWeatherCard spaceWeather={spaceWeather} />
-        </Disclosure>
-      </section>
+      <div className="tonight__disclosures">
+        <section id="sw-now" aria-labelledby="sw-now-title">
+          <h2 className="visually-hidden" id="sw-now-title">
+            Space weather now
+          </h2>
+          <Disclosure summary={<SpaceWeatherSummaryLine spaceWeather={spaceWeather} />} icon="aurora" defaultOpen={(swAlerts ?? 0) > 0}>
+            <SpaceWeatherCard spaceWeather={spaceWeather} />
+          </Disclosure>
+        </section>
 
-      <section className="section" id="provenance" aria-labelledby="provenance-title">
-        <h2 className="visually-hidden" id="provenance-title">
-          Data behind this forecast
-        </h2>
-        <Disclosure
-          icon="layers"
-          defaultOpen={!!dataProblem}
-          summary={
-            <span>
-              Data behind this forecast <span className="subtle">· {dataLine}</span>
-            </span>
-          }
-        >
-        <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 'var(--s-3)' }}>
-          <Link to="/science" className="btn btn--sm">How we calculate this</Link>
-        </div>
-        <SourceChips sources={sources} now={now} />
-        {outlook.staleInputsExcluded ? (
-          <div style={{ marginTop: 'var(--s-3)' }}>
-            <Notice tone="warning">Some inputs were outdated and were excluded from the current assessment.</Notice>
-          </div>
-        ) : null}
-        {!weather ? null : weather.models.length === 0 ? (
-          <div style={{ marginTop: 'var(--s-3)' }}>
-            <Notice tone="warning">No weather model could be reached. Local sky conditions are unknown.</Notice>
-          </div>
-        ) : null}
-        </Disclosure>
-      </section>
+        <section id="provenance" aria-labelledby="provenance-title">
+          <h2 className="visually-hidden" id="provenance-title">
+            Data behind this forecast
+          </h2>
+          <Disclosure
+            icon="layers"
+            defaultOpen={!!dataProblem}
+            summary={
+              <span>
+                Data behind this forecast <span className="subtle">· {dataLine}</span>
+              </span>
+            }
+          >
+            <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 'var(--s-3)' }}>
+              <Link to="/science" className="btn btn--sm">How we calculate this</Link>
+            </div>
+            <SourceChips sources={sources} now={now} />
+            {outlook.staleInputsExcluded ? (
+              <div style={{ marginTop: 'var(--s-3)' }}>
+                <Notice tone="warning">Some inputs were outdated and were excluded from the current assessment.</Notice>
+              </div>
+            ) : null}
+            {!weather ? null : weather.models.length === 0 ? (
+              <div style={{ marginTop: 'var(--s-3)' }}>
+                <Notice tone="warning">No weather model could be reached. Local sky conditions are unknown.</Notice>
+              </div>
+            ) : null}
+          </Disclosure>
+        </section>
+      </div>
 
       <SightingSheet open={sightingOpen} onClose={() => setSightingOpen(false)} />
     </div>
@@ -141,13 +151,11 @@ function Hero({ outlook, now, onChangePlace, onLogSighting }: { outlook: NightOu
     <section className="hero" data-tone={tone} aria-labelledby="hero-title">
       <div className="hero__glow" aria-hidden="true" />
       <div className="hero__inner">
-        <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
-          <span className="eyebrow">
-            Tonight · {formatDay(now, tz)} ·{' '}
-            <button type="button" className="link-btn eyebrow" onClick={onChangePlace} style={{ textTransform: 'none', letterSpacing: 0 }}>
-              {outlook.place.name}
-            </button>
-          </span>
+        <div className="row wrap" style={{ gap: '6px' }}>
+          <span className="eyebrow">Tonight · {formatDay(now, tz)} ·</span>
+          <button type="button" className="link-btn eyebrow" onClick={onChangePlace} style={{ textTransform: 'none', letterSpacing: 0 }}>
+            {outlook.place.name}
+          </button>
         </div>
         <div className="hero__badge" data-tone={tone}>
           {RECOMMENDATION_LABEL[outlook.recommendation]}
@@ -220,8 +228,8 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
               </span>
             </p>
           ) : null}
-          <div className="row" style={{ marginTop: 'auto', justifyContent: 'space-between' }}>
-            <ConfidenceBadge level={it.dim.confidence} compact />
+          <div className="row" style={{ marginTop: 'auto', paddingTop: 'var(--s-2)', justifyContent: 'space-between' }}>
+            <ConfidenceBadge level={it.dim.confidence} />
             <span className="visually-hidden">{it.help} Open {it.key === 'sky' ? 'the weather details' : 'the hourly forecast'}.</span>
             <Icon name="chevronRight" size={16} className="dim__chev" />
           </div>
@@ -242,8 +250,8 @@ function WhyCard({ outlook }: { outlook: NightOutlook }) {
           </li>
         ))}
       </ul>
-      {outlook.changeFactors.length ? (
-        <div style={{ marginTop: 'var(--s-5)' }}>
+      <div style={{ marginTop: 'var(--s-4)' }}>
+        {outlook.changeFactors.length ? (
           <Disclosure summary="What could change this?" icon="refresh">
             <ul className="reason-list">
               {outlook.changeFactors.map((c, i) => (
@@ -254,9 +262,7 @@ function WhyCard({ outlook }: { outlook: NightOutlook }) {
               ))}
             </ul>
           </Disclosure>
-        </div>
-      ) : null}
-      <div style={{ marginTop: 'var(--s-3)' }}>
+        ) : null}
         <Disclosure summary="About the confidence rating" icon="info">
           <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
             Confidence describes how reliable the inputs behind tonight’s conclusion are — data freshness, agreement between weather models, how far ahead

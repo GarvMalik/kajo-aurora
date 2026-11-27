@@ -221,13 +221,14 @@ function Shell() {
           <div className="app-header__actions">
             <button
               type="button"
-              className="btn btn--ghost btn--icon"
+              className="btn btn--ghost nv-toggle"
               aria-pressed={prefs.nightVision}
-              aria-label="Night-vision mode (red screen)"
-              title={prefs.nightVision ? 'Night-vision mode on' : 'Night-vision mode off'}
+              aria-label={prefs.nightVision ? 'Night-vision mode (red screen): on' : 'Night-vision mode (red screen): off'}
+              title={prefs.nightVision ? 'Night-vision mode on — turn off' : 'Night-vision mode (red screen for dark-adapted eyes)'}
               onClick={() => setNightVision(!prefs.nightVision)}
             >
-              <Icon name="nightVision" size={18} />
+              <Icon name="nightVision" size={17} />
+              <span className="nv-toggle__label">{prefs.nightVision ? 'Red mode' : 'Night mode'}</span>
             </button>
             <button
               type="button"
