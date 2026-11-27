@@ -39,7 +39,11 @@ observed in live responses; anything else is marked as an assumption.
 * **Licence:** US federal government work, public domain in the US. No attribution required;
   courtesy credit is given. NOAA's name and logos are not used to imply endorsement.
 * **Caching:** Worker caches OVATION 2 min, solar wind 1 min, Kp 5 min, alerts 10 min, with
-  stale-if-error up to 1–6 h (labelled stale).
+  stale-if-error up to 1–6 h (labelled stale). Total outages are served `no-store` so shared
+  caches never keep them.
+* **Credentials:** none for NOAA. For Open-Meteo's commercial key, every error message and
+  log line passes through a redaction step (`apikey`, `key`, `token` parameters), and clients
+  only ever receive generic provider-error messages.
 
 ## Finnish Meteorological Institute (FMI) open data
 
@@ -90,8 +94,8 @@ observed in live responses; anything else is marked as an assumption.
 * **Models requested:** `metno_seamless` (MET Nordic 1 km, total cloud only), `ecmwf_ifs025`,
   `icon_seamless`. Variables are returned with a model suffix (e.g.
   `cloud_cover_ecmwf_ifs025`) — verified live.
-* **Regional grid:** one multi-location request for ~87 places, 4 variables, 2 models, 30 h,
-  cached 60 min ⇒ ~24 requests/day. How Open-Meteo counts multiple locations is not
+* **Regional grid:** one multi-location request for ~87 places, 3 variables (total cloud,
+  gusts, snowfall), 2 models, 30 h, cached 60 min ⇒ ~24 requests/day. How Open-Meteo counts multiple locations is not
   documented; **assumption:** each location counts as one call ⇒ ~2 100 calls/day for the
   grid. Point forecasts: one call per rounded location per 30 min.
 * **Terms:** free use is **non-commercial** (as defined by Creative Commons: no

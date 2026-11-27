@@ -1,10 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Confidence, HourCategory, SourceStatus } from '../../engine/types.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { CONFIDENCE_LABEL, categoryLabel, categoryRankOf, sourceFreshness } from '../lib/format.ts';
 
-export function Card({ title, eyebrow, action, children, className = '', as: As = 'section', ...rest }: {
+export function Card({ title, eyebrow, action, children, className = '', as: As = 'section', headingLevel = 3, ...rest }: {
   title?: ReactNode;
+  /** Heading level of the title (default h3, i.e. inside a page section with an h2). */
+  headingLevel?: 2 | 3 | 4;
   eyebrow?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
@@ -17,7 +19,7 @@ export function Card({ title, eyebrow, action, children, className = '', as: As 
         <div className="card__head">
           <div className="stack-sm" style={{ gap: 2 }}>
             {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
-            {title ? <h3 className="card__title">{title}</h3> : null}
+            {title ? <Heading level={headingLevel} className="card__title">{title}</Heading> : null}
           </div>
           {action}
         </div>
@@ -25,6 +27,12 @@ export function Card({ title, eyebrow, action, children, className = '', as: As 
       {children}
     </As>
   );
+}
+
+function Heading({ level, className, children }: { level: 2 | 3 | 4; className: string; children: ReactNode }) {
+  if (level === 2) return <h2 className={className}>{children}</h2>;
+  if (level === 4) return <h4 className={className}>{children}</h4>;
+  return <h3 className={className}>{children}</h3>;
 }
 
 export function Section({ title, intro, action, children, id }: { title: ReactNode; intro?: ReactNode; action?: ReactNode; children: ReactNode; id?: string }) {
@@ -136,19 +144,40 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }
 
 /** Accessible modal sheet built on <dialog>. */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children, initialFocus }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; initialFocus?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  // Programmatic close() also fires the native "close" event; ignore that echo so onClose
+  // runs exactly once per user action.
+  const closingByProp = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+    if (open && !d.open) {
+      d.showModal();
+      // Focus the main control (e.g. the search field) instead of the Close button.
+      requestAnimationFrame(() => {
+        const target = initialFocus ? d.querySelector<HTMLElement>(initialFocus) : d.querySelector<HTMLElement>('.sheet__body input, .sheet__body button, .sheet__body select');
+        target?.focus();
+      });
+    }
+    if (!open && d.open) {
+      closingByProp.current = true;
+      d.close();
+    }
+  }, [open, initialFocus]);
   return (
     <dialog
       ref={ref}
       className="sheet"
-      onClose={onClose}
+      aria-labelledby={titleId}
+      onClose={() => {
+        if (closingByProp.current) {
+          closingByProp.current = false;
+          return;
+        }
+        onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -158,7 +187,9 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       }}
     >
       <div className="sheet__head">
-        <h2 className="sheet__title">{title}</h2>
+        <h2 className="sheet__title" id={titleId}>
+          {title}
+        </h2>
         <span className="spacer" />
         <button className="btn btn--ghost btn--icon" type="button" onClick={onClose} aria-label="Close">
           <Icon name="close" />

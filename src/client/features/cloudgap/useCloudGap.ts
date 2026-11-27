@@ -24,8 +24,9 @@ export function useCloudGap(): { result: CloudGapResult | null; loading: boolean
       targetHours: target.map((h) => h.time),
       maxDistanceKm: prefs.cloudGapRadiusKm,
     });
+    // Recomputed when inputs change or the hour turns, not on every minute tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outlook?.generatedAt, grid.data, place.id, prefs.cloudGapRadiusKm]);
+  }, [outlook?.bestWindow?.start, outlook?.night.windowStart, Math.floor(now.getTime() / 3600_000), grid.data, place.id, prefs.cloudGapRadiusKm, spaceWeather]);
   const unavailable = !inRegion
     ? 'The cloud-gap finder currently covers Finland only.'
     : grid.data && !grid.data.data.grid

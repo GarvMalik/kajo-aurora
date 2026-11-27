@@ -27,6 +27,7 @@ const FACTOR_ICON: Record<string, IconName> = {
 export function TonightPage() {
   const { outlook, loading, place, now, sources, errors, weather, spaceWeather, openLocation } = useApp();
   const [sightingOpen, setSightingOpen] = useState(false);
+  const { navigate } = useRouter();
 
   if (loading || !outlook) {
     return (
@@ -49,8 +50,8 @@ export function TonightPage() {
       <Hero outlook={outlook} now={now} onChangePlace={openLocation} />
       <Dimensions outlook={outlook} />
 
-      <Card className="night-card" eyebrow={`${formatDay(outlook.night.windowStart, place.timezone)} → ${formatDay(outlook.night.windowEnd, place.timezone)}`} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
-        <NightStrip hours={outlook.hours} tz={place.timezone} />
+      <Card className="night-card" headingLevel={2} eyebrow={`${formatDay(outlook.night.windowStart, place.timezone)} → ${formatDay(outlook.night.windowEnd, place.timezone)}`} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
+        <NightStrip hours={outlook.hours} tz={place.timezone} onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)} />
         <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
           <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Higher bar = more favourable</span>
           <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-cloud)', opacity: 0.6 }} />Haze = cloud</span>
@@ -210,7 +211,7 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
 
 function WhyCard({ outlook }: { outlook: NightOutlook }) {
   return (
-    <Card title="Why this forecast?" eyebrow="Explanation">
+    <Card title="Why this forecast?" eyebrow="Explanation" headingLevel={2}>
       <ul className="reason-list">
         {outlook.reasons.map((r, i) => (
           <li key={i} className="reason" data-tone={r.tone}>
@@ -265,7 +266,7 @@ function ComfortCard({ outlook }: { outlook: NightOutlook }) {
   if (!focus) return null;
   const c = comfortAt(weather, new Date(focus.time));
   return (
-    <Card title={`Outdoors around ${formatHM(focus.time, outlook.place.timezone)}`} eyebrow="Comfort" action={<button type="button" className="btn btn--sm" onClick={() => navigate('/weather')}>Weather</button>}>
+ <Card headingLevel={2} title={`Outdoors around ${formatHM(focus.time, outlook.place.timezone)}`} eyebrow="Comfort" action={<button type="button" className="btn btn--sm" onClick={() => navigate('/weather')}>Weather</button>}>
       {c.temperature === null ? (
         <p className="subtle">Weather data unavailable.</p>
       ) : (

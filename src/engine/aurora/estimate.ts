@@ -148,6 +148,25 @@ export function estimateActivity(ctx: ActivityContext, hourStart: Date): Activit
     return result(value, basis, 1, confidence, notes, geometry, ctx.kpNow?.kp ?? null);
   }
 
+  // --- Ground observation when NOAA's nowcast is missing -----------------------------------
+  // FMI magnetometers are independent of NOAA: if OVATION is unavailable or outdated, a
+  // nearby station above its auroral threshold still tells us aurora is likely overhead now.
+  if (tau <= nowcastHours && !ctx.ovationUsable && ctx.magnet?.fresh && ctx.magnet.ratio !== null && ctx.magnet.state !== 'unknown') {
+    const m = ctx.magnet;
+    const kpNow = ctx.kpNow?.kp ?? kpBlock?.kp ?? null;
+    const model = kpNow !== null ? localAuroraFromKp(ctx.place, kpNow, mid) : null;
+    const base = model?.value ?? 0;
+    if (m.state === 'likely') {
+      const value = Math.max(base, PARAMS.activity.levelThresholds.high * Math.min(2, m.ratio!));
+      notes.push(`NOAA's nowcast is unavailable; the FMI magnetometer at ${m.station.name} shows activity above the level at which aurora is usually seen there.`);
+      return result(value, 'magnetometer', 1, 'high', notes, { bearing: null, elevation: m.distanceKm < 150 ? 60 : 30 }, kpNow);
+    }
+    if (m.state === 'quiet' && model) {
+      notes.push(`NOAA's nowcast is unavailable; the FMI magnetometer at ${m.station.name} is quiet.`);
+      return result(base, 'kp-forecast', 3, 'low', notes, model, kpNow);
+    }
+  }
+
   // --- Short range blend ----------------------------------------------------------------
   const kpForecast = kpBlock?.kp ?? null;
   if (tau <= nowcastHours + blendHours && (ctx.kpNow || kpForecast !== null)) {

@@ -10,7 +10,7 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
   const { place } = useApp();
   const { result, loading, unavailable } = useCloudGap();
   return (
-    <Card title="Clearer skies nearby?" eyebrow="Cloud-gap finder" action={compact ? <Link to="/map" className="btn btn--sm">Map</Link> : undefined}>
+    <Card headingLevel={2} title="Clearer skies nearby?" eyebrow="Cloud-gap finder" action={compact ? <Link to="/map" className="btn btn--sm">Map</Link> : undefined}>
       {unavailable ? (
         <p className="subtle">{unavailable}</p>
       ) : loading || !result ? (
@@ -39,11 +39,9 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
                   </span>
                 ))}
               </div>
-              {!compact ? (
-                <button type="button" className="btn btn--sm" onClick={() => setActivePlace(c.place)}>
-                  View
-                </button>
-              ) : null}
+              <button type="button" className="btn btn--sm" onClick={() => setActivePlace(c.place)} aria-label={`Show the outlook for ${c.place.name}`}>
+                View
+              </button>
             </div>
           ))}
           {result.status === 'suggestions' ? (

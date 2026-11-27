@@ -5,7 +5,7 @@ import { useApp } from '../../context.ts';
 import { Card, Notice, Pill } from '../../components/ui.tsx';
 import { Sparkline } from '../../components/charts.tsx';
 import { useSpaceWeather } from '../../hooks/useData.ts';
-import { formatHM } from '../../../engine/time.ts';
+import { formatDayHM } from '../../../engine/time.ts';
 import { ago } from '../../lib/format.ts';
 
 export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherInputs | null }) {
@@ -65,7 +65,13 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
                     <span style={{ width: `${(ratio / 1.5) * 100}%`, background: ratio >= 1 ? 'var(--c-aurora)' : 'var(--c-ice)' }} />
                     <i style={{ left: `${(1 / 1.5) * 100}%` }} />
                   </span>
-                  <span className="mag-list__v tabular">{m.rx === null ? '—' : `${Math.round(m.rx)}`}</span>
+                  <span className="mag-list__v tabular">
+                    {m.rx === null ? '—' : `${Math.round(m.rx)}`}
+                    {ratio >= 1 ? <span aria-hidden="true"> ▲</span> : null}
+                  </span>
+                  <span className="visually-hidden">
+                    {m.name}: {m.rx === null ? 'no data' : `${Math.round(m.rx)} nT`}, threshold {m.threshold} nT — {ratio >= 1 ? 'above threshold, aurora likely' : 'below threshold'}
+                  </span>
                 </li>
               );
             })}
@@ -84,7 +90,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
             <strong>NOAA notices (last 48 h):</strong>{' '}
             {alerts.slice(0, 3).map((a) => (
               <span key={a.productId + a.issued} style={{ display: 'block' }}>
-                {formatHM(a.issued, place.timezone)} — {a.title}
+                {formatDayHM(a.issued, place.timezone)} — {a.title}
               </span>
             ))}
           </Notice>

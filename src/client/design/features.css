@@ -23,7 +23,7 @@
   position: absolute;
   inset: -40% -20% auto -20%;
   height: 120%;
-  z-index: -1;
+  z-index: var(--z-below);
   opacity: 0.55;
   filter: blur(40px);
   background:
@@ -260,6 +260,17 @@
   gap: 2px;
   border-radius: var(--r-md);
   overflow: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.strip__item {
+  display: flex;
+}
+
+.strip__item > .strip__col {
+  flex: 1;
 }
 
 .strip__col {
@@ -314,10 +325,24 @@ button.strip__col {
   margin-top: var(--s-4);
 }
 
+.timeline-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--r-sm);
+}
+
 .timeline {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
+}
+
+/* On phones each hour gets at least 36 px (WCAG 2.5.8 target size); the timeline scrolls. */
+@media (max-width: 719px) {
+  .timeline {
+    min-width: max(100%, calc(var(--n) * 36px));
+  }
 }
 
 .timeline__row {
@@ -374,6 +399,17 @@ button.strip__col {
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 }
 
+.timeline__conf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline__conf li {
+  display: flex;
+  justify-content: center;
+}
+
 .timeline__confdot {
   justify-self: center;
   width: 8px;
@@ -396,7 +432,8 @@ button.strip__col {
 }
 
 .timeline__hour {
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 24px;
   border: 0;
   background: transparent;
   color: var(--c-text-3);
@@ -430,9 +467,10 @@ button.strip__col {
 .kp {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(14px, 1fr);
+  grid-auto-columns: minmax(18px, 1fr);
   gap: 3px;
-  height: 140px;
+  height: 160px;
+  padding-top: 30px;
   align-items: end;
   overflow-x: auto;
 }
@@ -480,6 +518,34 @@ button.strip__col {
 .kp__col.is-predicted .kp__bar[data-level='storm'] {
   color: var(--c-amber);
   outline-color: var(--c-amber);
+}
+
+.kp__col.is-now .kp__bar {
+  box-shadow: 0 0 0 2px var(--c-focus);
+}
+
+.kp__now,
+.kp__day {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.kp__now {
+  color: var(--c-focus);
+  font-weight: 700;
+  top: 14px;
+}
+
+.kp__day {
+  color: var(--c-text-2);
+}
+
+.kp__col.is-new-day {
+  border-left: 1px dashed var(--c-line-2);
 }
 
 .kp__t {
@@ -565,7 +631,7 @@ button.strip__col {
 
 .mag-list li {
   display: grid;
-  grid-template-columns: 82px 1fr 36px;
+  grid-template-columns: 82px 1fr 44px;
   align-items: center;
   gap: var(--s-2);
 }
@@ -732,15 +798,17 @@ button.strip__col {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  padding: var(--s-4) var(--s-4) calc(var(--nav-h) + var(--s-8));
+  padding: var(--s-4) var(--s-4) calc(var(--nav-h) + var(--s-8) + var(--safe-bottom));
   background: var(--c-bg);
-  border-left: 1px solid var(--c-line);
+  border-top: 1px solid var(--c-line);
   overflow-y: auto;
 }
 
 @media (min-width: 900px) {
   .map-panel {
     padding-bottom: var(--s-6);
+    border-top: 0;
+    border-left: 1px solid var(--c-line);
   }
 }
 

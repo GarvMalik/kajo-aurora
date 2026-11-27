@@ -1,0 +1,232 @@
+/**
+ * Regression tests for defects found in the CTO audit (November 2026).
+ * Each block names the audit item it guards.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  buildNightOutlook,
+  computeNight,
+  fitIsotonic,
+  findCloudGaps,
+  formatHM,
+  assertNoLeakage,
+  LeakageError,
+  newellCoupling,
+  type CloudGrid,
+} from '../../src/engine/index.ts';
+import { publicErrorMessage, redact, UpstreamError } from '../../src/providers/http.ts';
+import { parseMagnetometers } from '../../src/providers/fmi/fmi.ts';
+import { mergeSolarWind, parseKp } from '../../src/providers/noaa/swpc.ts';
+import { PLACES, WINTER_NOW, band, kpData, magnetometers, ovationGrid, place, solarWind, spaceWeather, weather } from './helpers.ts';
+
+describe('P1-18 Lapland winter: twilight after midnight', () => {
+  // 03:00 local in Rovaniemi on 10 Dec: the previous sunset was yesterday afternoon.
+  const now = new Date('2026-12-10T01:00:00Z');
+  const n = computeNight(PLACES.rovaniemi, now);
+  it('finds the coming sunrise and dawn after now', () => {
+    expect(n.sunrise).not.toBeNull();
+    expect(Date.parse(n.sunrise!)).toBeGreaterThan(now.getTime());
+    expect(Date.parse(n.nauticalDawn!)).toBeGreaterThan(now.getTime());
+    expect(Date.parse(n.nauticalDawn!)).toBeLessThan(Date.parse(n.sunrise!));
+  });
+  it("reports this night's dusk (yesterday afternoon), not tomorrow's", () => {
+    expect(n.sunset).not.toBeNull();
+    expect(Date.parse(n.sunset!)).toBeLessThan(now.getTime());
+    expect(formatHM(n.sunset!, 'Europe/Helsinki')).toMatch(/^13:/);
+    expect(Date.parse(n.nauticalDusk!)).toBeLessThan(now.getTime());
+  });
+  it('limits a polar-night window to about a day', () => {
+    const utsjoki = { lat: 69.9079, lon: 27.0278 };
+    const pn = computeNight(utsjoki, new Date('2026-12-21T10:00:00Z'));
+    expect(Date.parse(pn.windowEnd) - Date.parse(pn.windowStart)).toBeLessThanOrEqual(26 * 3600_000);
+  });
+});
+
+describe('P1-19 cloud-gap finder', () => {
+  const home = place('Home', 61.5, 23.79);
+  const near = place('Near', 61.9, 23.0); // ~60 km
+  const near2 = place('Near2', 61.95, 23.25);
+  const times = Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 11, 10, 17 + i)).toISOString());
+  const grid = (cloudHome: number, cloudNear: number, secondModel: 'present' | 'missing-near' = 'present'): CloudGrid => ({
+    places: [home, near, near2].map((p) => ({ ...p, gridId: p.id })),
+    time: times,
+    models: [
+      { id: 'a', label: 'A', cloudTotal: [times.map(() => cloudHome), times.map(() => cloudNear), times.map(() => cloudNear)], cloudHigh: null },
+      {
+        id: 'b',
+        label: 'B',
+        cloudTotal: [
+          times.map(() => cloudHome),
+          times.map(() => (secondModel === 'present' ? cloudNear : null)),
+          times.map(() => (secondModel === 'present' ? cloudNear : null)),
+        ],
+        cloudHigh: null,
+      },
+    ],
+    fetchedAt: WINTER_NOW.toISOString(),
+  });
+  const sw = spaceWeather({ ovation: ovationGrid(band(61.5, 40)), kp: kpData(5), solarWind: solarWind() });
+
+  it('keeps supplied home values aligned when leading target hours are missing from the grid', () => {
+    // First target hour is not in the grid; supplied home values are per target hour.
+    const target = ['2026-12-10T16:00:00.000Z', times[0]!, times[1]!];
+    const r = findCloudGaps({
+      home,
+      grid: grid(95, 10),
+      spaceWeather: sw,
+      now: WINTER_NOW,
+      targetHours: target,
+      homeCloudByModel: { a: [0, 95, 95], b: [0, 95, 95] }, // index 0 (missing hour) must be ignored
+    });
+    expect(r.status).toBe('suggestions');
+    expect(r.candidates[0]!.homeCloud).toBe(95);
+  });
+
+  it('compares only models present at both ends', () => {
+    const r = findCloudGaps({ home, grid: grid(95, 10, 'missing-near'), spaceWeather: sw, now: WINTER_NOW, targetHours: [times[2]!, times[3]!] });
+    expect(r.status).toBe('suggestions');
+    const c = r.candidates[0]!;
+    expect(c.homeCloud).toBe(95);
+    expect(c.cloud).toBe(10);
+  });
+
+  it('uses the same total-cloud basis at home and at candidates (no one-sided cirrus discount)', () => {
+    const r = findCloudGaps({ home, grid: grid(60, 45), spaceWeather: sw, now: WINTER_NOW, targetHours: [times[2]!] });
+    // 15-point difference is below the 30-point rule on a like-for-like basis.
+    expect(r.status).not.toBe('suggestions');
+  });
+});
+
+describe('P1-21 isotonic calibration pools tied scores', () => {
+  it('gives tied scores one value regardless of order', () => {
+    const a = fitIsotonic([
+      { p: 0.5, o: 0 },
+      { p: 0.5, o: 1 },
+    ]);
+    const b = fitIsotonic([
+      { p: 0.5, o: 1 },
+      { p: 0.5, o: 0 },
+    ]);
+    expect(a(0.5)).toBe(0.5);
+    expect(b(0.5)).toBe(0.5);
+  });
+  it('remains monotone', () => {
+    const f = fitIsotonic([
+      { p: 0.1, o: 0 },
+      { p: 0.2, o: 1 },
+      { p: 0.3, o: 0 },
+      { p: 0.9, o: 1 },
+    ]);
+    expect(f(0.1)).toBeLessThanOrEqual(f(0.3));
+    expect(f(0.3)).toBeLessThanOrEqual(f(0.9));
+  });
+});
+
+describe('P1-17 credentials never reach logs or clients', () => {
+  it('redacts API keys in URLs and messages', () => {
+    const e = new UpstreamError('fetch failed for https://customer-api.open-meteo.com/v1/forecast?latitude=1&apikey=SECRET123', 502, 'https://customer-api.open-meteo.com/v1/forecast?apikey=SECRET123&x=1');
+    expect(e.url).not.toContain('SECRET123');
+    expect(e.message).not.toContain('SECRET123');
+    expect(redact('a?key=abc&token=def')).toBe('a?key=REDACTED&token=REDACTED');
+  });
+  it('returns a generic public message for unknown errors', () => {
+    expect(publicErrorMessage(new TypeError('connect to https://x?apikey=S failed'))).not.toContain('apikey');
+  });
+});
+
+describe('P2-21 FMI magnetometer parsing', () => {
+  const member = (pos: string, time: string, value: string) => `<wfs:member><BsWfs:BsWfsElement><BsWfs:Location><gml:Point><gml:pos>${pos} </gml:pos></gml:Point></BsWfs:Location><BsWfs:Time>${time}</BsWfs:Time><BsWfs:ParameterName>MAGNX_PT1M_AVG</BsWfs:ParameterName><BsWfs:ParameterValue>${value}</BsWfs:ParameterValue></BsWfs:BsWfsElement></wfs:member>`;
+  it('ignores empty values instead of reading them as 0 nT', () => {
+    const rows = Array.from({ length: 60 }, (_, i) => member('69.75637 27.00678', new Date(Date.UTC(2026, 11, 10, 18, i)).toISOString(), i === 30 ? '' : String(11000 + (i % 3))));
+    const data = parseMagnetometers(`<wfs:FeatureCollection>${rows.join('')}</wfs:FeatureCollection>`, WINTER_NOW.toISOString());
+    const kev = data.stations.find((s) => s.code === 'KEV')!;
+    expect(kev.samples).toBe(59);
+    expect(kev.rx).toBe(2); // not ~11000 from a bogus zero
+  });
+});
+
+describe('P2-28 NOAA feeds tolerate malformed rows', () => {
+  it('skips bad time tags in solar wind and Kp', () => {
+    const mag = [
+      { time_tag: 'garbage', active: true, source: 'SOLAR1', bt: 5, bz_gsm: -3, by_gsm: 1 },
+      { time_tag: '2026-12-10T18:59:00', active: true, source: 'SOLAR1', bt: 5, bz_gsm: -3, by_gsm: 1 },
+    ];
+    const wind = [{ time_tag: '2026-12-10T18:59:00', active: true, source: 'SOLAR1', proton_speed: -9999, proton_density: 4 }];
+    const sw = mergeSolarWind(mag as never, wind as never, WINTER_NOW.toISOString());
+    expect(sw.samples).toHaveLength(1);
+    expect(sw.samples[0]!.speed).toBeNull(); // negative fill value rejected
+    const kp = parseKp(
+      [
+        { time_tag: 'nope', kp: 3, observed: 'observed' },
+        { time_tag: '2026-12-10T18:00:00', kp: 2, observed: 'observed' },
+      ],
+      [
+        { time_tag: '2026-12-10T18:58:00', estimated_kp: 2.3 },
+        { time_tag: 'bad', estimated_kp: Number.NaN },
+      ],
+      WINTER_NOW.toISOString(),
+    );
+    expect(kp.blocks).toHaveLength(1);
+    expect(kp.estimatedNow?.kp).toBe(2.3);
+  });
+  it('returns NaN coupling for invalid speed instead of poisoning means', () => {
+    expect(Number.isNaN(newellCoupling(-9999, 1, -5))).toBe(true);
+  });
+});
+
+describe('P2-27 FMI magnetometers still count when NOAA OVATION is unavailable', () => {
+  it('uses the station when OVATION is missing', () => {
+    const out = buildNightOutlook({
+      place: PLACES.sodankyla,
+      now: WINTER_NOW,
+      spaceWeather: spaceWeather({
+        ovation: null,
+        kp: kpData(1),
+        solarWind: solarWind(),
+        magnetometers: magnetometers(WINTER_NOW, [{ code: 'SOD', lat: 67.37, lon: 26.63, rx: 500, threshold: 280 }]),
+      }),
+      weather: weather(WINTER_NOW, [
+        { id: 'm1', cloud: 5 },
+        { id: 'm2', cloud: 5 },
+      ]),
+    });
+    expect(out.current!.activity.basis).toBe('magnetometer');
+    expect(['high', 'very-high']).toContain(out.current!.activity.level);
+  });
+});
+
+describe('P2-30 activity and weather that never overlap', () => {
+  it('reports no-data instead of "not favourable"', () => {
+    const now = WINTER_NOW;
+    const kpOnlyEarly = kpData(3, now);
+    kpOnlyEarly.blocks = kpOnlyEarly.blocks.filter((b) => Date.parse(b.time) < now.getTime() - 6 * 3600_000);
+    kpOnlyEarly.estimatedNow = null;
+    const out = buildNightOutlook({
+      place: PLACES.tampere,
+      now,
+      spaceWeather: spaceWeather({ kp: kpOnlyEarly }),
+      weather: weather(now, [{ id: 'm1', cloud: 5 }]),
+    });
+    expect(out.recommendation).toBe('no-data');
+  });
+});
+
+describe('P3 leakage guard rejects invalid timestamps', () => {
+  it('throws on NaN dates', () => {
+    expect(() =>
+      assertNoLeakage({
+        id: 'x',
+        locationId: 'l',
+        issuedAt: 'not a date',
+        validStart: '2026-12-10T18:00:00Z',
+        validEnd: '2026-12-10T19:00:00Z',
+        horizonHours: 1,
+        activityIndex: 0.5,
+        clearFraction: 0.5,
+        darkness: 1,
+        favourability: 0.25,
+        inputs: [],
+      }),
+    ).toThrow(LeakageError);
+  });
+});

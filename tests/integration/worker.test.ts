@@ -100,6 +100,17 @@ describe('Worker API', () => {
     expect(body.weather.statuses.filter((s) => s.provider === 'Open-Meteo').every((s) => s.state === 'unavailable')).toBe(true);
   });
 
+  it('marks a total weather outage as not cacheable', async () => {
+    mockUpstream(['api.met.no', 'open-meteo.com', 'opendata.fmi.fi']);
+    const res = await get('/api/weather?lat=61.5&lon=23.76');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('validates the geocode country parameter', async () => {
+    mockUpstream();
+    expect((await get('/api/geocode?q=Inari&country=FINLAND')).status).toBe(400);
+  });
+
   it('validates input', async () => {
     mockUpstream();
     expect((await get('/api/weather?lat=abc&lon=1')).status).toBe(400);
@@ -134,6 +145,39 @@ describe('Worker API', () => {
   });
 });
 
+describe('POST /api/reports hardening (P1-20)', () => {
+  const inserted: unknown[][] = [];
+  const db = {
+    prepare: () => ({ bind: (...args: unknown[]) => ({ run: async () => { inserted.push(args); return {}; } }) }),
+  };
+  const envWithDb = { ...env, REPORTS_ENABLED: 'true', DB: db };
+  const post = (body: BodyInit, headers: Record<string, string>) =>
+    worker.fetch(new Request('https://kajo.test/api/reports', { method: 'POST', body, headers, duplex: 'half' } as RequestInit), envWithDb as never, ctx);
+  const valid = JSON.stringify({ observedAt: new Date().toISOString(), saw: true, visibility: 'naked-eye', intensity: 3 });
+
+  it('rejects non-JSON content types (no cross-site simple posts)', async () => {
+    expect((await post(valid, { 'Content-Type': 'text/plain' })).status).toBe(415);
+  });
+  it('rejects cross-origin submissions', async () => {
+    expect((await post(valid, { 'Content-Type': 'application/json', Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  it('rejects oversized bodies even without a Content-Length header', async () => {
+    const big = JSON.stringify({ observedAt: new Date().toISOString(), saw: true, visibility: 'naked-eye', pad: 'x'.repeat(5000) });
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(big));
+        c.close();
+      },
+    });
+    expect((await post(stream, { 'Content-Type': 'application/json' })).status).toBe(413);
+  });
+  it('stores a valid report', async () => {
+    const res = await post(valid, { 'Content-Type': 'application/json', Origin: 'https://kajo.test' });
+    expect(res.status).toBe(201);
+    expect(inserted.length).toBeGreaterThan(0);
+  });
+});
+
 describe('sighting report validation (privacy)', () => {
   const now = new Date('2026-12-10T20:00:00Z');
   it('rounds locations to a 0.1° cell and rejects inconsistent reports', () => {
@@ -142,5 +186,7 @@ describe('sighting report validation (privacy)', () => {
     expect('row' in ok && ok.row.lon).toBe(23.8);
     expect('error' in validateReport({ observedAt: '2026-12-10T19:30:00Z', saw: true, visibility: 'none' }, now)).toBe(true);
     expect('error' in validateReport({ observedAt: '2026-12-01T19:30:00Z', saw: false, visibility: 'none' }, now)).toBe(true);
+    expect('error' in validateReport({ observedAt: '2026-12-10T19:30:00Z', saw: false, visibility: 'none', intensity: 3 }, now)).toBe(true);
+    expect('error' in validateReport({ observedAt: '2026-12-10T19:30:00Z', saw: true, visibility: 'naked-eye', lat: 61.5 }, now)).toBe(true);
   });
 });

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../../context.ts';
 import { Card, Notice, Pill, Section } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
-import { formatDayHM } from '../../../engine/time.ts';
-import { clearAllLocalData, preferences, setActivePlace, sightings, toggleFavourite, usePreferences, useSightings, type NotificationTrigger } from '../../state/store.ts';
+import { formatCoords } from '../../lib/format.ts';
+import { formatDay, formatDayHM } from '../../../engine/time.ts';
+import { SightingSheet } from '../reports/SightingSheet.tsx';
+import { clearAllLocalData, history, preferences, setActivePlace, sightings, toggleFavourite, usePreferences, useSightings, type NotificationTrigger } from '../../state/store.ts';
 import { showNotification } from './notifications.ts';
 
 const TRIGGERS: { key: NotificationTrigger; label: string; hint: string }[] = [
@@ -21,6 +23,17 @@ export function SettingsPage() {
   const items = useSightings();
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => ('Notification' in window ? Notification.permission : 'unsupported'));
   const [confirmClear, setConfirmClear] = useState(false);
+  const [sightingOpen, setSightingOpen] = useState(false);
+  // Notifications only count as on when the browser still grants permission.
+  const notifActive = prefs.notifications.enabled && permission === 'granted';
+  const quietPartial = !!prefs.notifications.quietStart !== !!prefs.notifications.quietEnd;
+
+  // Permission can be revoked in browser settings while the page is open.
+  useEffect(() => {
+    if (!('Notification' in window)) return;
+    const id = window.setInterval(() => setPermission(Notification.permission), 5000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const enableNotifications = async (on: boolean) => {
     if (!on) {
@@ -34,12 +47,18 @@ export function SettingsPage() {
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ preferences: preferences.get(), sightings: sightings.get().items }, null, 2)], { type: 'application/json' });
+    const blob = new Blob(
+      [JSON.stringify({ exportedAt: new Date().toISOString(), preferences: preferences.get(), sightings: sightings.get().items, forecastHistory: history.get().items }, null, 2)],
+      { type: 'application/json' },
+    );
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'kajo-my-data.json';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    a.remove();
+    // Safari needs the URL to stay valid briefly after the click.
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   };
 
   return (
@@ -53,7 +72,7 @@ export function SettingsPage() {
       <Section title="Places" id="places" action={<button type="button" className="btn btn--sm" onClick={openLocation}><Icon name="plus" size={14} /> Add / change</button>}>
         <Card>
           <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
-            Current: <strong>{place.name}</strong> ({place.lat.toFixed(2)}°N, {place.lon.toFixed(2)}°E · {place.timezone})
+            Current: <strong>{place.name}</strong> ({formatCoords(place.lat, place.lon)} · {place.timezone})
           </p>
           {prefs.favourites.length ? (
             <ul className="loc-list" style={{ marginTop: 'var(--s-4)' }}>
@@ -71,7 +90,7 @@ export function SettingsPage() {
             </ul>
           ) : (
             <p className="subtle" style={{ marginTop: 'var(--s-3)' }}>
-              No saved places yet. Use the star in the location picker. Saved places appear in <Link to="/compare">Compare</Link>.
+              No saved places yet. Use the star in the location picker. Saved places appear in <Link to="/compare">Compare places</Link>.
             </p>
           )}
         </Card>
@@ -105,7 +124,7 @@ export function SettingsPage() {
                   <span>Enable notifications</span>
                   <span className="switch__hint">{permission === 'denied' ? 'Blocked in your browser settings.' : 'Your browser will ask for permission.'}</span>
                 </span>
-                <input type="checkbox" checked={prefs.notifications.enabled && permission === 'granted'} disabled={permission === 'denied'} onChange={(e) => void enableNotifications(e.target.checked)} />
+                <input type="checkbox" checked={notifActive} disabled={permission === 'denied'} onChange={(e) => void enableNotifications(e.target.checked)} />
               </label>
               {TRIGGERS.map((t) => (
                 <label key={t.key} className="switch">
@@ -115,7 +134,7 @@ export function SettingsPage() {
                   </span>
                   <input
                     type="checkbox"
-                    disabled={!prefs.notifications.enabled}
+                    disabled={!notifActive}
                     checked={prefs.notifications.triggers[t.key]}
                     onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, triggers: { ...s.notifications.triggers, [t.key]: e.target.checked } } }))}
                   />
@@ -131,10 +150,25 @@ export function SettingsPage() {
                   <input id="quiet-end" className="input" type="time" value={prefs.notifications.quietEnd ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietEnd: e.target.value || null } }))} />
                 </div>
               </div>
+              {quietPartial ? (
+                <p role="status" style={{ color: 'var(--c-amber)', fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
+                  Set both a start and an end time — quiet hours are not active yet.
+                </p>
+              ) : null}
+              {prefs.notifications.quietStart || prefs.notifications.quietEnd ? (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  style={{ marginTop: 'var(--s-2)' }}
+                  onClick={() => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: null, quietEnd: null } }))}
+                >
+                  Clear quiet hours
+                </button>
+              ) : null}
               <div className="row wrap" style={{ marginTop: 'var(--s-4)' }}>
                 <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>At most {prefs.notifications.maxPerNight} per night, each type at most every 2 h.</span>
                 <span className="spacer" />
-                <button type="button" className="btn btn--sm" disabled={!prefs.notifications.enabled} onClick={() => void showNotification('Kajo test notification', 'Notifications are working.')}>
+                <button type="button" className="btn btn--sm" disabled={!notifActive} onClick={() => void showNotification('Kajo test notification', 'Notifications are working.')}>
                   Send test
                 </button>
               </div>
@@ -146,7 +180,16 @@ export function SettingsPage() {
         </Card>
       </Section>
 
-      <Section title="Your sightings" id="sightings" intro="Your private observation log. Shared reports are marked.">
+      <Section
+        title="Your sightings"
+        id="sightings"
+        intro="Your private observation log. Shared reports are marked."
+        action={
+          <button type="button" className="btn btn--sm" onClick={() => setSightingOpen(true)}>
+            <Icon name="eye" size={14} /> Log a sighting
+          </button>
+        }
+      >
         {items.length === 0 ? (
           <div className="empty">No sightings logged yet.</div>
         ) : (
@@ -164,7 +207,7 @@ export function SettingsPage() {
               <tbody>
                 {items.map((s) => (
                   <tr key={s.id}>
-                    <td>{formatDayHM(s.observedAt, place.timezone)}</td>
+                    <td>{formatDayHM(s.observedAt, s.timezone ?? place.timezone)}</td>
                     <td>{s.saw ? `Seen (${s.visibility === 'naked-eye' ? 'naked eye' : 'camera only'}, ${s.intensity}/5)` : 'Looked — none seen'}</td>
                     <td>{s.placeName ?? '—'}</td>
                     <td>{s.shared ? <Pill tone="info">shared</Pill> : 'private'}</td>
@@ -217,8 +260,9 @@ export function SettingsPage() {
       </Section>
 
       <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-8)' }}>
-        Kajo {__APP_VERSION__} · {now.toISOString().slice(0, 10)}
+        Kajo {__APP_VERSION__} · {formatDay(now, place.timezone)}
       </p>
+      <SightingSheet open={sightingOpen} onClose={() => setSightingOpen(false)} />
     </div>
   );
 }

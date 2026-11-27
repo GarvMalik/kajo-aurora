@@ -8,9 +8,19 @@ import type { Pair } from './metrics.ts';
 export function fitIsotonic(pairs: Pair[]): (score: number) => number {
   const sorted = [...pairs].sort((a, b) => a.p - b.p);
   type Block = { sumO: number; n: number; minP: number; maxP: number };
-  const blocks: Block[] = [];
+  // Tied scores must share one value: pool them into a single block before PAVA, otherwise
+  // the result for a tied score would depend on input order.
+  const tied: Block[] = [];
   for (const { p, o } of sorted) {
-    blocks.push({ sumO: o, n: 1, minP: p, maxP: p });
+    const last = tied[tied.length - 1];
+    if (last && last.maxP === p) {
+      last.sumO += o;
+      last.n += 1;
+    } else tied.push({ sumO: o, n: 1, minP: p, maxP: p });
+  }
+  const blocks: Block[] = [];
+  for (const t of tied) {
+    blocks.push({ ...t });
     while (blocks.length >= 2) {
       const b = blocks[blocks.length - 1]!;
       const a = blocks[blocks.length - 2]!;

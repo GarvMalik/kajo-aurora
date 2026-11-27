@@ -68,12 +68,16 @@ export const CLOUD_GAP_RULES = {
   maxGust: 18,
 } as const;
 
+/**
+ * Effective cloud from the regional grid. The grid carries total cloud only, and the same
+ * total-only rule is used at home and at candidates, so no side gets a cirrus discount the
+ * other cannot get.
+ */
 function gridEffective(grid: CloudGrid, modelIdx: number, placeIdx: number, hourIdx: number): number | null {
   const m = grid.models[modelIdx];
   if (!m) return null;
   const total = m.cloudTotal[placeIdx]?.[hourIdx] ?? null;
-  const high = m.cloudHigh?.[placeIdx]?.[hourIdx] ?? null;
-  return effectiveCloud({ total, low: null, mid: null, high }).value;
+  return effectiveCloud({ total, low: null, mid: null, high: null }).value;
 }
 
 /** Interpolate the grid's effective cloud at an arbitrary point (inverse-distance weighting of the nearest 3 places within 40 km). */
@@ -118,18 +122,21 @@ export function findCloudGaps(args: {
   if (targetHours.length === 0) {
     return { status: 'no-darkness', summary: 'There are no dark hours to plan for tonight.', candidates: [], targetHours };
   }
-  const hourIdx = targetHours.map((t) => grid.time.indexOf(new Date(t).toISOString().replace('.000Z', 'Z'))).map((i, k) =>
-    i >= 0 ? i : grid.time.findIndex((g) => Date.parse(g) === Date.parse(targetHours[k]!)),
-  );
-  const validHours = hourIdx.filter((i) => i >= 0);
-  if (validHours.length === 0 || grid.models.length === 0) {
+  // Pair each target hour (index k into targetHours / homeCloudByModel) with its grid index,
+  // keeping k even when some leading hours are missing from the grid.
+  const pairs = targetHours
+    .map((t, k) => ({ k, hi: grid.time.findIndex((g) => Date.parse(g) === Date.parse(t)) }))
+    .filter((x) => x.hi >= 0);
+  const validHours = pairs.map((x) => x.hi);
+  if (pairs.length === 0 || grid.models.length === 0) {
     return { status: 'insufficient-data', summary: 'Regional cloud data do not cover the hours of interest.', candidates: [], targetHours };
   }
 
-  // Home effective cloud per model (mean over target hours).
+  // Home effective cloud per model (mean over target hours). Supplied values must be on the
+  // same total-cloud basis as the grid.
   const homeByModel = grid.models.map((m, mi) => {
-    const vals = validHours
-      .map((hi, k) => {
+    const vals = pairs
+      .map(({ k, hi }) => {
         const supplied = args.homeCloudByModel?.[m.id]?.[k];
         return supplied !== undefined && supplied !== null ? supplied : homeEffective(grid, home, mi, hi);
       })
@@ -168,20 +175,29 @@ export function findCloudGaps(args: {
       const h = homeByModel[mi];
       return { id: m.id, label: m.label, cloud: mean, improvement: mean !== null && h !== null && h !== undefined ? h - mean : null };
     });
-    const clouds = perModel.map((x) => x.cloud).filter((v): v is number => v !== null);
-    const cloud = clouds.length ? clouds.reduce((a, b) => a + b, 0) / clouds.length : null;
-    return { p, pi, d, perModel, cloud };
+    // Compare like with like: only models available at both home and this place.
+    const shared = perModel.filter((x, mi) => x.cloud !== null && homeByModel[mi] !== null && homeByModel[mi] !== undefined);
+    const cloud = shared.length ? shared.reduce((a, x) => a + (x.cloud as number), 0) / shared.length : null;
+    const homeShared = shared.length
+      ? shared.reduce((a, x) => a + (homeByModel[perModel.indexOf(x)] as number), 0) / shared.length
+      : null;
+    return { p, pi, d, perModel, cloud, homeShared };
   });
 
   for (const c of perPlace) {
-    if (c.d < R.minKm || c.d > maxKm || c.cloud === null) continue;
-    const improvement = homeCloud - c.cloud;
+    if (c.d < R.minKm || c.d > maxKm || c.cloud === null || c.homeShared === null) continue;
+    const improvement = c.homeShared - c.cloud;
     if (improvement < R.minImprovement || c.cloud > R.maxCandidateCloud) continue;
     const modelImps = c.perModel.map((m) => m.improvement).filter((v): v is number => v !== null);
     if (modelImps.length === 0 || Math.min(...modelImps) < R.minModelImprovement) continue;
     // Spatial coherence: another place nearby also clearer.
     const coherent = perPlace.some(
-      (o) => o.pi !== c.pi && o.cloud !== null && distanceKm(o.p, c.p) <= R.coherenceRadiusKm && homeCloud - o.cloud >= R.coherenceMinImprovement,
+      (o) =>
+        o.pi !== c.pi &&
+        o.cloud !== null &&
+        o.homeShared !== null &&
+        distanceKm(o.p, c.p) <= R.coherenceRadiusKm &&
+        o.homeShared - o.cloud >= R.coherenceMinImprovement,
     );
     // Darkness and activity at the candidate.
     const dark = Math.max(
@@ -208,7 +224,7 @@ export function findCloudGaps(args: {
       bearing: Math.round(bearingDeg(home, c.p)),
       direction: compassWord(bearingDeg(home, c.p)),
       cloud: Math.round(c.cloud),
-      homeCloud: Math.round(homeCloud),
+      homeCloud: Math.round(c.homeShared),
       improvement: Math.round(improvement),
       category,
       modelImprovements: c.perModel.map((m) => ({ id: m.id, label: m.label, improvement: m.improvement === null ? null : Math.round(m.improvement) })),

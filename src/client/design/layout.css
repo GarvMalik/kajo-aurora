@@ -2,7 +2,7 @@
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-sticky);
   background: color-mix(in srgb, var(--c-bg) 82%, transparent);
   backdrop-filter: saturate(140%) blur(14px);
   -webkit-backdrop-filter: saturate(140%) blur(14px);
@@ -122,6 +122,11 @@
   gap: 2px;
 }
 
+.app-header__actions [aria-pressed='true'] {
+  color: var(--c-aurora);
+  background: var(--c-surface-2);
+}
+
 .refresh.is-spinning svg {
   animation: spin 1s linear infinite;
 }
@@ -130,6 +135,21 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+.offline-banner--soft {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  border-bottom: 1px solid var(--c-line-2);
+  font-weight: 500;
+}
+
+.offline-banner--soft svg {
+  color: var(--c-amber);
+}
+
+.offline-banner .link-btn {
+  color: inherit;
 }
 
 .offline-banner {
@@ -151,7 +171,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  z-index: var(--z-sticky);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   height: calc(var(--nav-h) + var(--safe-bottom));
@@ -288,4 +308,21 @@ main {
 .loc-row__main svg {
   color: var(--c-text-3);
   flex: none;
+}
+
+/* Narrow phones: keep the header to logo mark + place + two icons. */
+@media (max-width: 420px) {
+  .app-header__inner {
+    gap: var(--s-2);
+    padding: 0 var(--s-2) 0 var(--s-3);
+  }
+  .loc-button {
+    padding: 0 var(--s-2);
+  }
+  .loc-button__name {
+    max-width: 28vw;
+  }
+  .app-header__actions .btn--icon {
+    width: 40px;
+  }
 }

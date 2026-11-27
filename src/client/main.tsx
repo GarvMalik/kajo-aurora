@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import '@fontsource/instrument-serif/400.css';
-import '@fontsource/instrument-serif/400-italic.css';
-import '@fontsource-variable/hanken-grotesk/index.css';
-import '@fontsource-variable/jetbrains-mono/index.css';
+// Only the faces the UI uses: Instrument Serif regular (display) and Hanken Grotesk (UI).
+// Latin subsets only — Finnish, Swedish and Norwegian need nothing beyond Latin + Latin-1.
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource-variable/hanken-grotesk/wght.css';
 import './design/tokens.css';
 import './design/base.css';
 import './design/components.css';

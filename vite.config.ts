@@ -18,7 +18,9 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // No source maps in the deployed static files (they would be publicly downloadable).
+    // Use `vite build --sourcemap` locally when you need them for debugging.
+    sourcemap: false,
     chunkSizeWarningLimit: 1200,
   },
 });

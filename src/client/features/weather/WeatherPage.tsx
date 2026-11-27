@@ -4,11 +4,12 @@ import type { WeatherModelSeries } from '../../../engine/types.ts';
 import { effectiveCloud } from '../../../engine/weather/sky.ts';
 import { comfortAt } from '../../../engine/weather/comfort.ts';
 import { formatHM } from '../../../engine/time.ts';
-import { Card, ConfidenceBadge, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
+import { Card, ConfidenceBadge, Disclosure, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
 import { HourlyChart } from '../../components/charts.tsx';
 import { ago, pct, temp } from '../../lib/format.ts';
 
 const MODEL_COLORS = ['var(--c-text)', 'var(--c-ice)', 'var(--c-violet)', 'var(--c-amber)', 'var(--c-aurora)'];
+const MODEL_DASHES = [undefined, '6 4', '2 3', '10 3 2 3', '1 5'];
 
 export function WeatherPage() {
   const { weather, place, now, outlook, loading, sources } = useApp();
@@ -16,22 +17,30 @@ export function WeatherPage() {
   const [span, setSpan] = useState<'night' | '36h'>('night');
 
   const models = useMemo(() => weather?.models ?? [], [weather]);
-  const primary: WeatherModelSeries | null = useMemo(() => {
-    if (!models.length) return null;
-    if (modelId !== 'auto') return models.find((m) => m.id === modelId) ?? models[0]!;
-    return models.find((m) => m.id === 'metno-locationforecast') ?? models.find((m) => m.cloudLow) ?? models[0]!;
-  }, [models, modelId]);
+  // The automatic choice is computed separately so the dropdown label never changes when the
+  // user picks a model by hand.
+  const autoModel: WeatherModelSeries | null = useMemo(
+    () => (models.length ? (models.find((m) => m.id === 'metno-locationforecast') ?? models.find((m) => m.cloudLow) ?? models[0]!) : null),
+    [models],
+  );
+  const primary: WeatherModelSeries | null = useMemo(
+    () => (modelId === 'auto' ? autoModel : (models.find((m) => m.id === modelId) ?? autoModel)),
+    [models, modelId, autoModel],
+  );
 
+  const nowHour = Math.floor(now.getTime() / 3600_000) * 3600_000;
+  // At the very end of the night only 0–1 hours remain; fall back to the 36-hour view.
+  const nightHoursLeft = outlook ? (Date.parse(outlook.night.windowEnd) - Math.max(nowHour, Date.parse(outlook.night.windowStart))) / 3600_000 : 0;
+  const effSpan: 'night' | '36h' = span === 'night' && nightHoursLeft < 2 ? '36h' : span;
   const range = useMemo(() => {
     if (!primary) return { start: 0, end: 0 };
-    const nowHour = Math.floor(now.getTime() / 3600_000) * 3600_000;
-    const startT = span === 'night' && outlook ? Math.max(nowHour, Date.parse(outlook.night.windowStart)) : nowHour;
-    const endT = span === 'night' && outlook ? Date.parse(outlook.night.windowEnd) : nowHour + 36 * 3600_000;
+    const startT = effSpan === 'night' && outlook ? Math.max(nowHour, Date.parse(outlook.night.windowStart)) : nowHour;
+    const endT = effSpan === 'night' && outlook ? Date.parse(outlook.night.windowEnd) : nowHour + 36 * 3600_000;
     const start = primary.time.findIndex((t) => Date.parse(t) >= startT);
     let end = primary.time.findIndex((t) => Date.parse(t) >= endT);
     if (end < 0) end = primary.time.length;
     return { start: Math.max(0, start), end };
-  }, [primary, now, outlook, span]);
+  }, [primary, nowHour, outlook, effSpan]);
 
   if (loading) {
     return (
@@ -51,6 +60,8 @@ export function WeatherPage() {
   const modelCloud = models.map((m, k) => ({
     label: m.label,
     color: MODEL_COLORS[k % MODEL_COLORS.length]!,
+    // Distinct dash patterns so models stay distinguishable without colour (and in red mode).
+    dash: MODEL_DASHES[k % MODEL_DASHES.length],
     values: times.map((t) => {
       const i = m.time.indexOf(t);
       if (i < 0) return null;
@@ -75,7 +86,7 @@ export function WeatherPage() {
       ) : null}
 
       <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
-        <Card eyebrow="Now" title={focus ? `${pct(focus.sky.effectiveCloud)} cloud` : '—'}>
+        <Card headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Now (forecast)' : focus ? `Tonight at ${formatHM(focus.time, place.timezone)}` : 'Forecast'} title={focus ? `${pct(focus.sky.effectiveCloud)} cloud` : '—'}>
           {focus ? (
             <div className="stack-sm">
               <span className="muted">{focus.sky.level.replace('-', ' ')} · models {focus.sky.agreement.replace('-', ' ')}</span>
@@ -85,7 +96,7 @@ export function WeatherPage() {
             <p className="subtle">No forecast for this hour.</p>
           )}
         </Card>
-        <Card eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `${obs.cloudOktas}/8 cloud` : 'No cloud report') : 'No station nearby'}>
+        <Card headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `${obs.cloudOktas}/8 cloud` : 'No cloud report') : 'No station nearby'}>
           {obs ? (
             <div className="stack-sm">
               <span className="muted">
@@ -101,7 +112,7 @@ export function WeatherPage() {
             </p>
           )}
         </Card>
-        <Card eyebrow="Comfort" title={comfort?.feelsLike !== null && comfort ? `Feels like ${temp(comfort.feelsLike)}` : '—'}>
+        <Card headingLevel={2} eyebrow="Comfort" title={comfort?.feelsLike !== null && comfort ? `Feels like ${temp(comfort.feelsLike)}` : '—'}>
           {comfort?.messages.length ? (
             <ul className="hour-detail__notes" style={{ marginTop: 0 }}>
               {comfort.messages.map((m) => (
@@ -119,17 +130,17 @@ export function WeatherPage() {
           <div className="row wrap" style={{ marginTop: 'var(--s-8)', justifyContent: 'space-between' }}>
             <Segmented
               label="Time span"
-              value={span}
+              value={effSpan}
               onChange={setSpan}
               options={[
                 { value: 'night', label: 'Tonight' },
                 { value: '36h', label: 'Next 36 h' },
               ]}
             />
-            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)' }}>
+            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)', minWidth: 0, maxWidth: '100%' }}>
               <span className="subtle">Model</span>
-              <select className="select" style={{ minHeight: 36, width: 'auto' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
-                <option value="auto">Best available ({primary.label})</option>
+              <select className="select" style={{ minHeight: 44, width: 'auto', minWidth: 0, maxWidth: '100%' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                <option value="auto">Best available ({autoModel?.label})</option>
                 {models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
@@ -170,6 +181,36 @@ export function WeatherPage() {
           <Section title="Do the models agree?" id="models" intro="Effective cloud for aurora viewing from each model. Wide disagreement means the cloud forecast is genuinely uncertain.">
             <Card>
               <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Effective cloud by weather model" series={modelCloud} />
+              <div style={{ marginTop: 'var(--s-4)' }}>
+                <Disclosure summary="Show model values as a table" icon="timeline">
+                  <div className="table-wrap" tabIndex={0} role="region" aria-label="Effective cloud by model and hour">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Time</th>
+                          {modelCloud.map((m) => (
+                            <th key={m.label} scope="col">
+                              {m.label.replace(' (via Open-Meteo)', '')}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {times.map((t, i) => (
+                          <tr key={t}>
+                            <th scope="row" className="tabular">
+                              {formatHM(t, place.timezone)}
+                            </th>
+                            {modelCloud.map((m) => (
+                              <td key={m.label}>{pct(m.values[i])}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Disclosure>
+              </div>
             </Card>
           </Section>
 

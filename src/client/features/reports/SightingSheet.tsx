@@ -65,6 +65,7 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
       visibility: seen ? visibility : 'none',
       intensity: seen ? intensity : undefined,
       placeName: attachLocation ? place.name : undefined,
+      timezone: place.timezone,
       lat,
       lon,
       shared: false,

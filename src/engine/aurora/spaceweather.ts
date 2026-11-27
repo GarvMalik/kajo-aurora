@@ -75,7 +75,8 @@ export function summariseSolarWind(sw: SolarWindData | null, now: Date): SolarWi
     mean(
       xs
         .filter((s) => typeof s.bz === 'number' && typeof s.by === 'number')
-        .map((s) => newellCoupling(s.speed ?? speed ?? 400, s.by as number, s.bz as number)),
+        .map((s) => newellCoupling(s.speed && s.speed > 0 ? s.speed : (speed ?? 400), s.by as number, s.bz as number))
+        .filter((v) => Number.isFinite(v)),
     );
   const coupling = couplingOf(last30);
   const couplingPrev = couplingOf(prev30);

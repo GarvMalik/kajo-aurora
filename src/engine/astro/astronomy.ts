@@ -169,29 +169,38 @@ export function computeNight(p: GeoPoint, now: Date): NightTimes {
     minAlt = Math.min(...[-step, 0, step].map((dt) => sunAltitude(p, new Date(minAt + dt))));
   }
 
+  // Polar night: never report more than a 24-hour night.
+  windowEnd = Math.min(windowEnd, startHour.getTime() + 24 * HOUR + HOUR);
   const ws = new Date(windowStart);
   const we = new Date(windowEnd);
-  // Searches for twilight events are anchored a few hours before the window.
-  const searchFrom = new Date(windowStart - 6 * HOUR);
-  const searchTo = new Date(windowEnd + 6 * HOUR);
-  const between = (s: string | null, lo: number, hi: number) => (s && Date.parse(s) >= lo && Date.parse(s) <= hi ? s : null);
-  const lo = searchFrom.getTime();
-  const hi = searchTo.getTime();
 
-  const sunset = between(searchSun(p, -1, searchFrom, searchTo, -0.833), lo, hi);
-  const sunsetMs = sunset ? Date.parse(sunset) : lo;
-  const sunrise = between(searchSun(p, 1, new Date(sunsetMs), searchTo, -0.833), lo, hi);
+  // Anchor twilight searches on the solar midnight of this night (the Sun's lowest point
+  // within ±12 h of the window start). Every dusk event lies in the 12 h before it and every
+  // dawn event in the 12 h after it — also after midnight in a Lapland winter, when the
+  // window starts long after the previous afternoon's sunset.
+  let solarMidnight = windowStart;
+  let lowest = Infinity;
+  for (let t = windowStart - 12 * HOUR; t <= windowStart + 12 * HOUR; t += step) {
+    const a = fastSunAltitude(p, new Date(t));
+    if (a < lowest) {
+      lowest = a;
+      solarMidnight = t;
+    }
+  }
+  const before = new Date(solarMidnight - 12 * HOUR);
+  const mid0 = new Date(solarMidnight);
+  const after = new Date(solarMidnight + 12 * HOUR);
+  const dusk = (alt: number) => searchSun(p, -1, before, mid0, alt);
+  const dawn = (alt: number) => searchSun(p, 1, mid0, after, alt);
 
-  const dusk = (alt: number) => between(searchSun(p, -1, searchFrom, searchTo, alt), lo, hi);
-  const dawnAfter = (alt: number, after: string | null) =>
-    between(searchSun(p, 1, after ? new Date(Date.parse(after)) : searchFrom, searchTo, alt), lo, hi);
-
+  const sunset = dusk(-0.833);
+  const sunrise = dawn(-0.833);
   const civilDusk = dusk(-6);
   const nauticalDusk = dusk(-12);
   const astronomicalDusk = dusk(-18);
-  const civilDawn = dawnAfter(-6, civilDusk);
-  const nauticalDawn = dawnAfter(-12, nauticalDusk);
-  const astronomicalDawn = dawnAfter(-18, astronomicalDusk);
+  const civilDawn = dawn(-6);
+  const nauticalDawn = dawn(-12);
+  const astronomicalDawn = dawn(-18);
 
   // Count hours below −12° within the window.
   let darkMinutes = 0;

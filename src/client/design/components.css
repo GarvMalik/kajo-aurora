@@ -379,8 +379,6 @@
   color: var(--c-text-3);
   font-weight: 600;
   background: var(--c-surface);
-  position: sticky;
-  top: 0;
 }
 
 .table tr:last-child td {
@@ -487,6 +485,15 @@
   background: color-mix(in srgb, var(--c-aurora) 55%, var(--c-surface-3));
 }
 
+.switch input[type='checkbox']:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.switch:has(input:disabled) {
+  opacity: 0.55;
+}
+
 .switch input[type='checkbox']:checked::after {
   transform: translateX(18px);
   background: var(--c-bg);
@@ -510,7 +517,8 @@ input[type='range'] {
 
 /* ------------------------------------------------------------------ Dialog / sheet */
 dialog.sheet {
-  width: min(560px, 100vw);
+  width: 100vw;
+  max-width: 100vw;
   max-height: min(88dvh, 760px);
   margin: auto auto 0;
   padding: 0;
@@ -523,6 +531,8 @@ dialog.sheet {
 
 @media (min-width: 720px) {
   dialog.sheet {
+    width: 560px;
+    max-width: 560px;
     margin: auto;
     border-radius: var(--r-xl);
   }
@@ -553,7 +563,7 @@ dialog.sheet[open] {
   padding: var(--s-4) var(--s-5);
   background: var(--c-surface);
   border-bottom: 1px solid var(--c-line);
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 
 .sheet__title {
@@ -563,7 +573,7 @@ dialog.sheet[open] {
 }
 
 .sheet__body {
-  padding: var(--s-5);
+  padding: var(--s-5) var(--s-5) calc(var(--s-5) + var(--safe-bottom));
   overflow-y: auto;
 }
 
@@ -670,4 +680,14 @@ dialog.sheet[open] {
   width: 12px;
   height: 12px;
   border-radius: 3px;
+}
+
+/* Outdoor use with gloves: comfortable 44 px targets on touch screens. */
+@media (pointer: coarse) {
+  .btn--sm,
+  .segmented button,
+  .map-toggle,
+  .loc-button {
+    min-height: 44px;
+  }
 }

@@ -25,8 +25,10 @@ function useComparePlaces(limit: number): Place[] {
   }, [place, prefs.favourites, limit]);
 }
 
-function useCompareOutlooks(places: Place[]): { place: Place; outlook: NightOutlook | null; weather: WeatherInputs | null; loading: boolean; receivedAt: number | null }[] {
-  const { spaceWeather, now } = useApp();
+function useCompareOutlooks(places: Place[]): { place: Place; outlook: NightOutlook | null; weather: WeatherInputs | null; loading: boolean; failed: boolean; receivedAt: number | null }[] {
+  const { spaceWeather, now, sources: appSources } = useApp();
+  // Space-weather provenance applies to every place; weather provenance is per place.
+  const spaceSources = appSources.filter((s) => s.provider === 'NOAA SWPC' || s.id === 'fmi-magnetometers');
   const queries = useQueries({
     queries: places.map((p) => {
       const q = privatePoint(p);
@@ -34,7 +36,7 @@ function useCompareOutlooks(places: Place[]): { place: Place; outlook: NightOutl
     }),
   });
   const minute = Math.floor(now.getTime() / 60_000);
-  const dataKey = queries.map((q) => `${q.dataUpdatedAt}:${q.isLoading}`).join(',');
+  const dataKey = queries.map((q) => `${q.dataUpdatedAt}:${q.status}`).join(',');
   return useMemo(
     () =>
       places.map((p, i) => {
@@ -43,11 +45,11 @@ function useCompareOutlooks(places: Place[]): { place: Place; outlook: NightOutl
         const outlook =
           q?.isLoading || (!wx && !spaceWeather)
             ? null
-            : buildNightOutlook({ place: p, now: new Date(minute * 60_000), spaceWeather, weather: wx, sources: wx?.statuses ?? [] });
-        return { place: p, outlook, weather: wx, loading: !!q?.isLoading, receivedAt: q?.data?.receivedAt ?? null };
+            : buildNightOutlook({ place: p, now: new Date(minute * 60_000), spaceWeather, weather: wx, sources: [...spaceSources, ...(wx?.statuses ?? [])] });
+        return { place: p, outlook, weather: wx, loading: !!q?.isLoading, failed: !!q?.isError && !wx, receivedAt: q?.data?.receivedAt ?? null };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, dataKey, spaceWeather, minute],
+    [places, dataKey, spaceWeather, minute, spaceSources.length],
   );
 }
 
@@ -75,7 +77,7 @@ export function ComparePreview() {
                 </span>
               </>
             ) : (
-              <span className="subtle">Loading…</span>
+              <span className="subtle">{r.failed ? 'Unavailable' : 'Loading…'}</span>
             )}
           </button>
         ))}
@@ -86,7 +88,7 @@ export function ComparePreview() {
 
 export function ComparePage() {
   const { now, place } = useApp();
-  const [limit] = useState(6);
+  const [limit] = useState(13); // current place + up to 12 saved places
   const places = useComparePlaces(limit);
   const rows = useCompareOutlooks(places);
   const prefs = usePreferences();
@@ -117,7 +119,7 @@ export function ComparePage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ place: p, outlook: o, weather, receivedAt }) => {
+            {rows.map(({ place: p, outlook: o, weather, receivedAt, failed }) => {
               const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
               const c = peak ? comfortAt(weather, new Date(peak.time)) : null;
               return (
@@ -126,13 +128,20 @@ export function ComparePage() {
                     <button type="button" className="link-btn" onClick={() => setActivePlace(p)}>
                       {p.name}
                     </button>
-                    {p.id !== place.id ? (
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => toggleFavourite(p)} aria-label={`Toggle saved: ${p.name}`}>
-                        <Icon name="star" size={14} fill={prefs.favourites.some((f) => f.id === p.id) ? 'currentColor' : 'none'} />
-                      </button>
-                    ) : (
-                      <span className="subtle" style={{ fontSize: 'var(--fs-xs)', marginLeft: 6 }}>current</span>
-                    )}
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => toggleFavourite(p)}
+                      aria-pressed={prefs.favourites.some((f) => f.id === p.id)}
+                      aria-label={`Saved place: ${p.name}`}
+                    >
+                      <Icon name="star" size={14} fill={prefs.favourites.some((f) => f.id === p.id) ? 'currentColor' : 'none'} />
+                    </button>
+                    {p.id === place.id ? (
+                      <span className="subtle" style={{ fontSize: 'var(--fs-xs)', marginLeft: 6 }}>
+                        current
+                      </span>
+                    ) : null}
                   </th>
                   {o ? (
                     <>
@@ -153,7 +162,7 @@ export function ComparePage() {
                     </>
                   ) : (
                     <td colSpan={8} className="subtle">
-                      Loading…
+                      {failed ? 'Unavailable — weather data could not be loaded for this place.' : 'Loading…'}
                     </td>
                   )}
                 </tr>
@@ -162,7 +171,7 @@ export function ComparePage() {
           </tbody>
         </table>
       </div>
-      <Card className="card--quiet" eyebrow="How to read this" title="Same rules everywhere" as="div">
+      <Card className="card--quiet" headingLevel={2} eyebrow="How to read this" title="Same rules everywhere" as="div">
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
           Every place uses the same space-weather data, but activity is evaluated at each latitude and the sky forecast is fetched separately. A place further
           north usually has stronger activity; whether you can see it still depends on its clouds.

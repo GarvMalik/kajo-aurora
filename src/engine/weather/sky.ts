@@ -191,7 +191,7 @@ export function estimateSky(weather: WeatherInputs | null, hourStart: Date, now:
       const diff = Math.abs(observedCloud - effective);
       if (diff >= c.observationConflict) {
         notes.push(
-          `The latest observation at ${obs.stationName} (${obs.cloudOktas}/8 cloud) differs strongly from the models (${Math.round(effective)} %).`,
+          `The latest observation at ${obs.stationName} (${obs.cloudOktas >= 9 ? 'sky obscured' : `${obs.cloudOktas}/8 cloud`}) differs strongly from the models (${Math.round(effective)} %).`,
         );
       }
       effective = (1 - c.observationWeight) * effective + c.observationWeight * observedCloud;

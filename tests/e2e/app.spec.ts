@@ -110,20 +110,30 @@ test.describe('Science & settings', () => {
   test('night-vision mode turns the interface red', async ({ page }) => {
     await setup(page);
     await page.goto('/settings');
-    await page.getByLabel(/Night-vision mode/).check();
+    await page.getByRole('checkbox', { name: /Night-vision mode/ }).check();
+    await expect(page.locator('html')).toHaveAttribute('data-night-vision', 'true');
+  });
+
+  test('night-vision can be toggled from the header on any page', async ({ page }) => {
+    await setup(page);
+    await page.goto('/forecast');
+    const toggle = page.getByRole('button', { name: /Night-vision mode/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-night-vision', 'true');
   });
 });
 
-test.describe('Accessibility (axe, WCAG 2.2 AA)', () => {
+test.describe('Accessibility (axe, WCAG 2.2 AA + best practice)', () => {
   for (const path of ['/', '/forecast', '/weather', '/science', '/settings', '/guide', '/compare', '/privacy']) {
     test(`no serious violations on ${path}`, async ({ page }) => {
       await setup(page);
       await page.goto(path);
       await page.waitForTimeout(1500);
-      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-      const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-      expect(serious.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+      // Moderate issues (e.g. heading order) count too.
+      const relevant = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical' || v.impact === 'moderate');
+      expect(relevant.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
     });
   }
 });

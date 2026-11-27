@@ -148,7 +148,8 @@ export async function fetchGrid(points: GeoPoint[], cfg: OpenMeteoConfig, hours 
   const q = new URLSearchParams({
     latitude: points.map((p) => p.lat.toFixed(3)).join(','),
     longitude: points.map((p) => p.lon.toFixed(3)).join(','),
-    hourly: 'cloud_cover,cloud_cover_high,wind_gusts_10m,snowfall',
+    // Total cloud only: the cloud-gap finder compares like with like on a total-cloud basis.
+    hourly: 'cloud_cover,wind_gusts_10m,snowfall',
     models: GRID_MODELS.join(','),
     forecast_hours: String(hours),
     wind_speed_unit: 'ms',

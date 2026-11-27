@@ -125,6 +125,8 @@ export interface Sighting {
   visibility: 'naked-eye' | 'camera-only' | 'none';
   intensity?: number;
   placeName?: string;
+  /** IANA zone where it was logged, so the time is shown as it was experienced. */
+  timezone?: string;
   /** Coarse (0.1°) coordinates, only if the user chose to attach a location. */
   lat?: number;
   lon?: number;

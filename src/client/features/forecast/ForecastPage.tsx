@@ -25,14 +25,23 @@ export function ForecastPage() {
   const { outlook, tomorrow, place, spaceWeather, now, loading } = useApp();
   const [night, setNight] = useState<'tonight' | 'tomorrow'>('tonight');
   const o = night === 'tonight' ? outlook : tomorrow;
-  const [sel, setSel] = useState(0);
-
+  // Selection is tracked by the hour's timestamp, so the minute-by-minute recomputation of
+  // the outlook never moves it. It resets only when the place or the night changes.
+  const [selTime, setSelTime] = useState<string | null>(null);
   useEffect(() => {
     if (!o) return;
-    const cur = o.hours.findIndex((h) => h.time === o.current?.time);
-    const peak = o.hours.findIndex((h) => h.time === o.bestWindow?.peak);
-    setSel(Math.max(0, cur >= 0 ? cur : peak >= 0 ? peak : 0));
-  }, [o?.generatedAt, night]); // eslint-disable-line react-hooks/exhaustive-deps
+    // An hour picked on the Tonight strip arrives as ?h=<ISO time>.
+    const wanted = new URLSearchParams(window.location.search).get('h');
+    if (wanted && o.hours.some((h) => h.time === wanted)) {
+      setSelTime(wanted);
+      return;
+    }
+    setSelTime(o.current?.time ?? o.bestWindow?.peak ?? o.hours[0]?.time ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o?.place.id, o?.night.windowStart, night]);
+  const selIdx = o ? o.hours.findIndex((h) => h.time === selTime) : -1;
+  const sel = selIdx >= 0 ? selIdx : 0;
+  const setSel = (i: number) => setSelTime(o?.hours[i]?.time ?? null);
 
   return (
     <div className="page">
@@ -60,14 +69,18 @@ export function ForecastPage() {
       ) : (
         <>
           <NightSummary o={o} />
-          <Card className="timeline-card" title={`${formatDay(o.night.windowStart, place.timezone)} night`} eyebrow="Interactive timeline">
+          <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`} eyebrow="Interactive timeline">
             {o.hours.length ? (
-              <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} />
+              <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} idBase="fc-hour" panelId="fc-hour-panel" />
             ) : (
               <p className="subtle">No hours to show.</p>
             )}
           </Card>
-          {o.hours[Math.min(sel, o.hours.length - 1)] ? <HourDetail h={o.hours[Math.min(sel, o.hours.length - 1)]!} o={o} /> : null}
+          {o.hours[Math.min(sel, o.hours.length - 1)] ? (
+            <div id="fc-hour-panel" role="tabpanel" aria-labelledby={`fc-hour-tab-${Math.min(sel, o.hours.length - 1)}`}>
+              <HourDetail h={o.hours[Math.min(sel, o.hours.length - 1)]!} o={o} />
+            </div>
+          ) : null}
         </>
       )}
 
@@ -93,7 +106,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
   const n = o.night;
   return (
     <div className="grid-3" style={{ marginTop: 'var(--s-4)' }}>
-      <Card eyebrow="Outlook" title={o.headline}>
+      <Card headingLevel={2} eyebrow="Outlook" title={o.headline}>
         <div className="row wrap" style={{ gap: 'var(--s-3)' }}>
           <Pill>{RECOMMENDATION_LABEL[o.recommendation]}</Pill>
           <ConfidenceBadge level={o.confidence} />
@@ -102,7 +115,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
           {o.bestWindow ? `Most promising period: ${formatWindow(o.bestWindow.start, o.bestWindow.end, tz)}.` : 'No promising window identified.'}
         </p>
       </Card>
-      <Card eyebrow="Darkness" title={o.dimensions.darkness.label}>
+      <Card headingLevel={2} eyebrow="Darkness" title={o.dimensions.darkness.label}>
         <dl className="kv">
           <dt>Sunset</dt>
           <dd>{n.sunset ? formatHM(n.sunset, tz) : n.polarNight ? 'polar night' : '—'}</dd>
@@ -114,7 +127,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
           <dd>{n.sunrise ? formatHM(n.sunrise, tz) : '—'}</dd>
         </dl>
       </Card>
-      <Card eyebrow="Moon" title={n.moonPhaseName}>
+      <Card headingLevel={2} eyebrow="Moon" title={n.moonPhaseName}>
         <dl className="kv">
           <dt>Illumination</dt>
           <dd>{Math.round(n.moonIlluminationAtMidnight * 100)} %</dd>
@@ -134,7 +147,7 @@ function HourDetail({ h, o }: { h: HourAssessment; o: NightOutlook }) {
   const tz = o.place.timezone;
   const c = comfortAt(weather, new Date(h.time));
   return (
-    <Card className="hour-detail" eyebrow={`${formatHM(h.time, tz)}–${formatHM(Date.parse(h.time) + 3600_000, tz)} · ${h.horizonHours < 1 ? 'now' : `in ${Math.round(h.horizonHours)} h`}`} title={categoryLabel(h.category)} aria-live="polite">
+    <Card className="hour-detail" eyebrow={`${formatHM(h.time, tz)}–${formatHM(Date.parse(h.time) + 3600_000, tz)} · ${h.horizonHours < 1 ? 'now' : `in ${Math.round(h.horizonHours)} h`}`} title={categoryLabel(h.category)}>
       <div className="grid-3">
         <div className="stack-sm">
           <span className="eyebrow">Aurora activity</span>

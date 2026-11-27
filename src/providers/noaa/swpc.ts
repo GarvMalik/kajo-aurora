@@ -175,8 +175,11 @@ export function mergeSolarWind(mag: RtswMag[], wind: RtswWind[], fetchedAt: stri
     const k = key(r.time_tag);
     if (!k) continue;
     const s = byMinute.get(k) ?? { time: `${k}:00.000Z` };
-    s.speed = finiteOrNull(r.proton_speed);
-    s.density = finiteOrNull(r.proton_density);
+    // NOAA uses negative fill values for missing plasma moments.
+    const sp = finiteOrNull(r.proton_speed);
+    const de = finiteOrNull(r.proton_density);
+    s.speed = sp !== null && sp > 0 ? sp : null;
+    s.density = de !== null && de >= 0 ? de : null;
     byMinute.set(k, s);
   }
   const samples = [...byMinute.values()].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));

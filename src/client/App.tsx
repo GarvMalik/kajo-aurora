@@ -4,10 +4,12 @@ import { placeById } from '../shared/regions.ts';
 import { formatHM, utcOffsetLabel } from '../engine/time.ts';
 import { Icon, Logo } from './components/Icon.tsx';
 import { Link, RouterProvider, useRouter } from './lib/router.tsx';
-import { usePreferences } from './state/store.ts';
+import { preferences, usePreferences } from './state/store.ts';
 import { useNow, useOnline } from './hooks/useNow.ts';
 import { useOutlook } from './hooks/useOutlook.ts';
 import { LocationSheet } from './features/location/LocationSheet.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { Notice } from './components/ui.tsx';
 import { TonightPage } from './features/tonight/TonightPage.tsx';
 import { ForecastPage } from './features/forecast/ForecastPage.tsx';
 import { WeatherPage } from './features/weather/WeatherPage.tsx';
@@ -47,9 +49,11 @@ function Shell() {
     meta?.setAttribute('content', prefs.nightVision ? '#0a0000' : '#070b14');
   }, [prefs.nightVision]);
 
-  // First visit: invite the user to choose a place (Helsinki is shown meanwhile).
+  // First visit: invite the user to choose a place (Helsinki is shown meanwhile). Only on the
+  // Tonight page, so it never pops up over Settings after "Delete all local data".
   useEffect(() => {
-    if (!prefs.onboarded) setLocOpen(true);
+    if (!prefs.onboarded && path === '/') setLocOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.onboarded]);
 
   useForecastHistoryRecorder(state.outlook);
@@ -64,9 +68,22 @@ function Shell() {
       break;
     case '/map':
       page = (
-        <Suspense fallback={<div className="page"><p className="subtle">Loading map…</p></div>}>
-          <MapPage />
-        </Suspense>
+        <ErrorBoundary
+          fallback={(retry) => (
+            <div className="page">
+              <Notice tone="warning">
+                The map could not be loaded{online ? '' : ' while you are offline'}. Tonight’s outlook and forecast still work.{' '}
+                <button type="button" className="link-btn" onClick={retry}>
+                  Try again
+                </button>
+              </Notice>
+            </div>
+          )}
+        >
+          <Suspense fallback={<div className="page"><p className="subtle" role="status">Loading map…</p></div>}>
+            <MapPage />
+          </Suspense>
+        </ErrorBoundary>
       );
       break;
     case '/weather':
@@ -102,9 +119,10 @@ function Shell() {
     '/guide': 'Viewing & photography guide',
     '/privacy': 'Privacy',
   };
+  const pageTitle = `${titles[path] ?? 'Kajo'} · ${place.name} — Kajo`;
   useEffect(() => {
-    document.title = `${titles[path] ?? 'Kajo'} · ${place.name} — Kajo`;
-  });
+    document.title = pageTitle;
+  }, [pageTitle]);
 
   return (
     <AppContext.Provider value={ctx}>
@@ -135,6 +153,16 @@ function Shell() {
           <div className="app-header__actions">
             <button
               type="button"
+              className="btn btn--ghost btn--icon"
+              aria-pressed={prefs.nightVision}
+              aria-label="Night-vision mode (red screen)"
+              title={prefs.nightVision ? 'Night-vision mode on' : 'Night-vision mode off'}
+              onClick={() => preferences.set({ nightVision: !prefs.nightVision })}
+            >
+              <Icon name="eye" size={18} />
+            </button>
+            <button
+              type="button"
               className={`btn btn--ghost btn--icon refresh ${state.isFetching ? 'is-spinning' : ''}`}
               onClick={state.refetch}
               aria-label={state.receivedAt ? `Refresh data (updated ${ago(state.receivedAt, now)})` : 'Refresh data'}
@@ -147,7 +175,7 @@ function Shell() {
             </Link>
           </div>
         </div>
-        {(!online || state.offline) && (
+        {!online || state.offline ? (
           <div className="offline-banner" role="status">
             <Icon name="offline" size={16} />
             <span>
@@ -155,7 +183,17 @@ function Shell() {
               {state.receivedAt ? formatHM(state.receivedAt, place.timezone) : 'earlier'} — this is not a live forecast.
             </span>
           </div>
-        )}
+        ) : state.errors.length && !state.isFetching ? (
+          <div className="offline-banner offline-banner--soft" role="status">
+            <Icon name="alert" size={16} />
+            <span>
+              Some data could not be loaded ({state.errors[0]}). The outlook uses what is available — see “Data behind this forecast”.{' '}
+              <button type="button" className="link-btn" onClick={state.refetch}>
+                Retry
+              </button>
+            </span>
+          </div>
+        ) : null}
       </header>
 
       <main id="main" tabIndex={-1}>
@@ -177,6 +215,7 @@ function Shell() {
             Kajo · Space weather: NOAA SWPC, FMI · Weather: MET Norway, Open-Meteo (CC BY 4.0) · Map © OpenStreetMap contributors, OpenFreeMap
           </span>
           <span className="row wrap" style={{ gap: 'var(--s-4)' }}>
+            <Link to="/compare">Compare places</Link>
             <Link to="/science">Methodology & sources</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/guide">Viewing guide</Link>
@@ -184,7 +223,14 @@ function Shell() {
         </div>
       </footer>
 
-      <LocationSheet open={locOpen} onClose={() => setLocOpen(false)} />
+      <LocationSheet
+        open={locOpen}
+        onClose={() => {
+          setLocOpen(false);
+          // Dismissing the first-run picker counts as onboarding (Helsinki stays the default).
+          if (!preferences.get().onboarded) preferences.set({ onboarded: true });
+        }}
+      />
     </AppContext.Provider>
   );
 }

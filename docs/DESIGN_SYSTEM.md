@@ -35,7 +35,11 @@ north. Wordmark set in Instrument Serif. Files: `public/favicon.svg`,
 | `--c-rose` | #f09595 | insufficient data, errors |
 | `--cat-0…4` | slate → aurora | outlook categories very low → highly promising |
 
-Night-vision mode (`:root[data-night-vision='true']`) remaps every token to deep reds.
+Night-vision mode (`:root[data-night-vision='true']`) remaps every token to deep reds, with
+the same guarantees: text ≥ 4.9:1 (tertiary) to ≥ 8.3:1 (primary) on every surface, category
+and chart colours ≥ 3:1, and no white, green or blue light anywhere — including the hero
+glow, selection colour, map overlays and map controls (checked by an automated test).
+A one-tap toggle (eye icon) sits in the header on every page.
 
 ## Typography
 
@@ -79,10 +83,13 @@ soft shadow (`--shadow-1/2`). Cards: surface + 1 px hairline (`--c-line`).
 
 ## Accessibility
 
-WCAG 2.2 AA checked with axe on eight pages at desktop and mobile sizes (automated tests).
-Landmarks, skip link, visible focus rings, ≥ 24 px targets, `aria-live` headline, keyboard
-timeline, labelled form controls, colour never the only carrier of meaning (labels on every
-category and confidence).
+WCAG 2.2 AA checked with axe (including moderate issues) on eight pages, in night-vision
+mode and in both dialogs, at desktop and mobile sizes (automated tests). Landmarks, skip
+link, visible focus rings, focus moved to the page on navigation, ≥ 24 px targets (44 px on
+touch screens), named dialogs with focus on their main field, `aria-live` headline, a
+keyboard timeline (arrows, Home, End) that scrolls sideways on phones, labelled form
+controls, a sequential heading order, and colour never the only carrier of meaning
+(bar-count confidence glyphs, dash patterns per weather model, threshold markers).
 
 ## Voice
 

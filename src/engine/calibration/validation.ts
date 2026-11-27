@@ -54,8 +54,13 @@ export class LeakageError extends Error {}
 
 export function assertNoLeakage(f: ArchivedForecast): void {
   const issued = Date.parse(f.issuedAt);
+  if (!Number.isFinite(issued) || !Number.isFinite(Date.parse(f.validStart)) || !Number.isFinite(Date.parse(f.validEnd))) {
+    throw new LeakageError(`Forecast ${f.id} has an invalid timestamp.`);
+  }
   for (const inp of f.inputs) {
-    if (Date.parse(inp.availableAt) > issued) {
+    const available = Date.parse(inp.availableAt);
+    if (!Number.isFinite(available)) throw new LeakageError(`Input ${inp.name} has an invalid availability time.`);
+    if (available > issued) {
       throw new LeakageError(`Input ${inp.name} became available after the forecast was issued (${inp.availableAt} > ${f.issuedAt}).`);
     }
   }

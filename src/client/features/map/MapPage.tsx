@@ -14,7 +14,7 @@ import { coordinatePlace } from '../location/LocationSheet.tsx';
 import { useCloudGap } from '../cloudgap/useCloudGap.ts';
 import { CloudGapCard } from '../cloudgap/CloudGapCard.tsx';
 import { basemapStyle, NIGHT, RED } from './style.ts';
-import { ago } from '../../lib/format.ts';
+import { ago, formatCoords } from '../../lib/format.ts';
 import { inSupportedArea } from '../../../shared/regions.ts';
 
 // MapLibre v6 loads its worker relative to its own module URL. In development Vite serves
@@ -92,12 +92,14 @@ export default function MapPage() {
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const gridData = grid.data?.data.grid ?? null;
+  // Keyed by the hour (not the minute clock) so cloud points are not re-uploaded every tick.
+  const hourStart = Math.floor(now.getTime() / 3600_000) * 3600_000;
+  const windowEnd = outlook?.night.windowEnd;
   const hours = useMemo(() => {
     if (!gridData) return [] as string[];
-    const start = Math.floor(now.getTime() / 3600_000) * 3600_000;
-    const end = outlook ? Date.parse(outlook.night.windowEnd) : start + 18 * 3600_000;
-    return gridData.time.filter((t) => Date.parse(t) >= start && Date.parse(t) < Math.max(end, start + 6 * 3600_000));
-  }, [gridData, now, outlook]);
+    const end = windowEnd ? Date.parse(windowEnd) : hourStart + 18 * 3600_000;
+    return gridData.time.filter((t) => Date.parse(t) >= hourStart && Date.parse(t) < Math.max(end, hourStart + 6 * 3600_000));
+  }, [gridData, hourStart, windowEnd]);
 
   // Create the map once.
   useEffect(() => {
@@ -197,8 +199,9 @@ export default function MapPage() {
     mapRef.current = map;
     if (import.meta.env.DEV) (window as unknown as { __kajoMap?: MLMap }).__kajoMap = map;
     return () => {
-      map.remove();
+      setReady(false);
       mapRef.current = null;
+      map.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.nightVision]);
@@ -207,6 +210,7 @@ export default function MapPage() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    if (!map.getSource('clouds')) return;
     const g = ov.data?.data.ovation;
     if (map.getLayer('aurora')) map.removeLayer('aurora');
     if (map.getSource('aurora')) map.removeSource('aurora');
@@ -252,12 +256,16 @@ export default function MapPage() {
     const map = mapRef.current;
     if (!map || !ready) return;
     const favs = prefs.favourites.filter((f) => f.id !== place.id);
-    (map.getSource('places') as GeoJSONSource).setData({
+    const placesSrc = map.getSource('places') as GeoJSONSource | undefined;
+    const gapSrc = map.getSource('gap') as GeoJSONSource | undefined;
+    const reportsSrc = map.getSource('reports') as GeoJSONSource | undefined;
+    if (!placesSrc || !gapSrc || !reportsSrc) return;
+    placesSrc.setData({
       type: 'FeatureCollection',
       features: [place, ...favs].map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: p.name, active: p.id === place.id } })),
     });
     const cands = gap.result?.status === 'suggestions' ? gap.result.candidates : [];
-    (map.getSource('gap') as GeoJSONSource).setData({
+    gapSrc.setData({
       type: 'FeatureCollection',
       features: cands.flatMap((c) => [
         { type: 'Feature', geometry: { type: 'LineString', coordinates: [[place.lon, place.lat], [c.place.lon, c.place.lat]] }, properties: {} },
@@ -265,7 +273,7 @@ export default function MapPage() {
       ]),
     });
     const cells = reports.data?.data.cells ?? [];
-    (map.getSource('reports') as GeoJSONSource).setData({
+    reportsSrc.setData({
       type: 'FeatureCollection',
       features: layers.reports ? cells.filter((c) => c.seen > 0).map((c) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.cellLon, c.cellLat] }, properties: { seen: c.seen } })) : [],
     });
@@ -284,6 +292,7 @@ export default function MapPage() {
 
   return (
     <div className="map-page">
+      <h1 className="visually-hidden">Aurora and cloud map</h1>
       <div className="map-page__map" ref={container} role="application" aria-label="Map of aurora activity and cloud cover. Click to inspect a location." />
 
       <div className="map-panel">
@@ -292,7 +301,12 @@ export default function MapPage() {
           <div className="map-toggles">
             {(['aurora', 'clouds', 'reports'] as Layer[]).map((l) => (
               <label key={l} className="map-toggle">
-                <input type="checkbox" checked={layers[l]} onChange={(e) => setLayers((s) => ({ ...s, [l]: e.target.checked }))} disabled={l === 'reports' && !reportsEnabled} />
+                <input
+                  type="checkbox"
+                  checked={l === 'reports' && !reportsEnabled ? false : layers[l]}
+                  onChange={(e) => setLayers((s) => ({ ...s, [l]: e.target.checked }))}
+                  disabled={l === 'reports' && !reportsEnabled}
+                />
                 <span>{l === 'aurora' ? 'Aurora (NOAA OVATION)' : l === 'clouds' ? 'Cloud cover' : 'Sighting reports'}</span>
               </label>
             ))}
@@ -308,7 +322,7 @@ export default function MapPage() {
           </div>
         ) : null}
 
-        <div className="map-panel__section legend-block">
+        <div className="map-panel__section">
           <div className="map-legend">
             <span className="map-legend__ramp map-legend__ramp--aurora" />
             <span className="subtle">Aurora intensity (model) · low → high</span>
@@ -324,15 +338,17 @@ export default function MapPage() {
           </p>
         </div>
 
-        {!ovation && ov.data ? <Notice tone="warning">Aurora model data are unavailable ({ovStatus?.notes?.[0] ?? 'provider error'}). No aurora layer is shown.</Notice> : null}
-        {grid.data && !gridData ? <Notice tone="warning">Regional cloud data are unavailable. No cloud layer is shown.</Notice> : null}
+        {!ovation && (ov.data || ov.isError) ? (
+          <Notice tone="warning">Aurora model data are unavailable ({ovStatus?.notes?.[0] ?? 'could not be loaded'}). No aurora layer is shown.</Notice>
+        ) : null}
+        {(grid.data && !gridData) || (grid.isError && !gridData) ? <Notice tone="warning">Regional cloud data are unavailable. No cloud layer is shown.</Notice> : null}
         {!reportsEnabled && reports.data ? <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Community reports are not enabled on this deployment.</p> : null}
 
         {picked ? (
           <div className="map-panel__section map-pick">
             <span className="eyebrow">Selected point</span>
             <span className="tabular">
-              {picked.lat.toFixed(2)}°N, {picked.lon.toFixed(2)}°E
+              {formatCoords(picked.lat, picked.lon)}
             </span>
             {inSupportedArea(picked) ? (
               <button type="button" className="btn btn--sm" onClick={() => { setActivePlace(coordinatePlace(picked.lat, picked.lon)); setPicked(null); }}>

@@ -158,7 +158,7 @@ export async function cloudGridRoute(url: URL, env: Env, ctx: ExecutionContext):
             id: `om-${m}`,
             label: OM_MODELS.find((x) => x.id === m)?.label ?? m,
             cloudTotal: series.map((s) => s.cloudTotal[m] ?? []),
-            cloudHigh: series.map((s) => s.cloudHigh[m] ?? []),
+            cloudHigh: null,
           })),
           windGust: series.map((s) => s.windGust ?? time.map(() => null)),
           snowfall: series.map((s) => s.snowfall ?? time.map(() => null)),

@@ -1,5 +1,5 @@
 import type { WeatherInputs } from '../types.ts';
-import { seriesIndex } from './sky.ts';
+import { seriesIndex, usableModels } from './sky.ts';
 
 export interface ComfortSummary {
   temperature: number | null;
@@ -42,7 +42,8 @@ export function comfortAt(weather: WeatherInputs | null, hourStart: Date): Comfo
     messages: [],
   };
   if (!weather) return out;
-  for (const m of weather.models) {
+  // Prefer fresh models; outdated ones only when nothing fresher exists.
+  for (const m of usableModels(weather, new Date()).models) {
     const i = seriesIndex(m, hourStart);
     if (i < 0) continue;
     out.temperature ??= m.temperature?.[i] ?? null;

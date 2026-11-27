@@ -183,6 +183,9 @@ export function buildNightOutlook(input: OutlookInput): NightOutlook {
 
   const anyActivity = darkHours.some((h) => h.activity.index !== null);
   const anySky = darkHours.some((h) => h.sky.clearFraction !== null);
+  // Activity and weather may each exist but never for the same hour (e.g. a Kp forecast that
+  // ends before the weather begins): then nothing can be assessed.
+  const anyBoth = darkHours.some((h) => h.activity.index !== null && h.sky.clearFraction !== null);
   let focus: HourAssessment | null = null;
   if (currentIsDark) focus = current;
   else if (bestWindow) focus = darkHours.find((h) => h.time === bestWindow.peak) ?? null;
@@ -221,6 +224,11 @@ export function buildNightOutlook(input: OutlookInput): NightOutlook {
     headline = 'Aurora data unavailable';
     summary = 'Space-weather data could not be retrieved, so aurora activity is unknown. Sky conditions are shown below.';
     reasons.push({ factor: 'data', tone: 'warning', text: 'NOAA space-weather data unavailable: aurora activity is unknown.' });
+  } else if (!anyBoth) {
+    recommendation = 'no-data';
+    headline = "Can't assess right now";
+    summary = 'Aurora and weather forecasts are available, but not for the same hours tonight, so the outlook cannot be combined.';
+    reasons.push({ factor: 'data', tone: 'warning', text: 'Activity and weather data do not overlap in time.' });
   } else {
     const curRank = currentIsDark ? rank(current) : -1;
     const bestRank = rank(best);
@@ -249,7 +257,7 @@ export function buildNightOutlook(input: OutlookInput): NightOutlook {
       recommendation = 'keep-watching';
       headline = 'Worth watching';
       summary = disagreeHour
-        ? `Aurora activity could be ${ACTIVITY_LABEL[disagreeHour.activity.level].toLowerCase()} ${whenPhrase(disagreeHour)} (${basisPhrase(disagreeHour)}), but weather models disagree about the clouds. Check the sky — gaps may appear.`
+        ? `Aurora activity could be ${ACTIVITY_LABEL[disagreeHour.activity.level].toLowerCase()} ${whenPhrase(disagreeHour)} — ${basisPhrase(disagreeHour)} — but weather models disagree about the clouds. Check the sky; gaps may appear.`
         : `A modest chance${bestWindow ? `, best around ${formatWindow(bestWindow.start, bestWindow.end, tz)}` : ''}. Keep an eye on updates.`;
     } else if (bestRank === lowRank) {
       recommendation = 'low-chance';
@@ -270,7 +278,7 @@ export function buildNightOutlook(input: OutlookInput): NightOutlook {
       reasons.push({
         factor: 'activity',
         tone,
-        text: `Aurora activity near ${place.name} is ${activityPhrase(focus)} (${basisPhrase(focus)}).`,
+        text: `Aurora activity near ${place.name} is ${activityPhrase(focus)} — ${basisPhrase(focus)}.`,
       });
     }
     const s = focus.sky;

@@ -15,6 +15,8 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     window.history.pushState({}, '', to);
     setPath(new URL(to, window.location.origin).pathname);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    // Move focus to the new page so keyboard and screen-reader users start at its content.
+    requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
   }, []);
   return <RouterCtx.Provider value={{ path, navigate }}>{children}</RouterCtx.Provider>;
 }

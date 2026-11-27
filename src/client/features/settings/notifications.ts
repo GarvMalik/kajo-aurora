@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { NightOutlook, SourceStatus } from '../../../engine/types.ts';
 import { formatHM } from '../../../engine/time.ts';
 import { preferences, type NotificationTrigger } from '../../state/store.ts';
+import { nightKey } from '../forecast/history.ts';
 
 /**
  * Opt-in browser notifications, evaluated on the device whenever new data arrives while
@@ -97,7 +98,7 @@ export function useNotificationEngine(outlook: NightOutlook | null, sources: Sou
     prev.current = outlook;
     if (!p.notifications.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
     if (inQuietHours(now, outlook.place.timezone, p.notifications.quietStart, p.notifications.quietEnd)) return;
-    const night = outlook.night.windowStart.slice(0, 10);
+    const night = nightKey(outlook);
     const log = readLog();
     const tonight = log.sent.filter((s) => s.night === night);
     for (const c of evaluateTriggers(last, outlook, sources, now)) {

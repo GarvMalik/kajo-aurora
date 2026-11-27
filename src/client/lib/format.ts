@@ -59,3 +59,8 @@ export function ago(iso: string | number | null | undefined, now: Date): string 
 export function km(v: number): string {
   return `${Math.round(v)} km`;
 }
+
+/** "68.90°N 27.03°E" / "64.15°N 21.94°W" — hemisphere-aware coordinates. */
+export function formatCoords(lat: number, lon: number, digits = 2): string {
+  return `${Math.abs(lat).toFixed(digits)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(digits)}°${lon >= 0 ? 'E' : 'W'}`;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Place } from '../../../engine/types.ts';
 import { distanceKm, roundCoord } from '../../../engine/geo/geo.ts';
 import { FEATURED_PLACE_IDS, guessTimezone, inSupportedArea, placeById, REGIONS, searchPlaces } from '../../../shared/regions.ts';
@@ -6,6 +6,7 @@ import { CLIENT_COORD_STEP } from '../../../shared/api.ts';
 import { Sheet } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { api } from '../../lib/api.ts';
+import { formatCoords } from '../../lib/format.ts';
 import { setActivePlace, toggleFavourite, usePreferences } from '../../state/store.ts';
 
 function nearestPlace(lat: number, lon: number): Place | null {
@@ -42,7 +43,7 @@ export function coordinatePlace(lat: number, lon: number): Place {
   const near = nearestPlace(lat, lon);
   return {
     id: `pt-${lat.toFixed(3)}-${lon.toFixed(3)}`,
-    name: near ? `${lat.toFixed(2)}°N ${lon.toFixed(2)}°E (near ${near.name})` : `${lat.toFixed(2)}°N ${lon.toFixed(2)}°E`,
+    name: near ? `${formatCoords(lat, lon)} (near ${near.name})` : formatCoords(lat, lon),
     country: near?.country ?? 'FI',
     lat: roundCoord(lat, 0.001),
     lon: roundCoord(lon, 0.001),
@@ -62,16 +63,20 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   const local = useMemo(() => searchPlaces(query, 8), [query]);
   const coordMatch = COORD_RE.exec(query);
-  const coordPlace = coordMatch ? (() => {
-    const lat = Number(coordMatch[1]);
-    const lon = Number(coordMatch[2]);
-    return inSupportedArea({ lat, lon }) ? coordinatePlace(lat, lon) : null;
-  })() : null;
+  const coords = coordMatch ? { lat: Number(coordMatch[1]), lon: Number(coordMatch[2]) } : null;
+  const coordsValid = !!coords && Math.abs(coords.lat) <= 90 && Math.abs(coords.lon) <= 180;
+  const coordsSupported = coordsValid && inSupportedArea(coords!);
+  const coordPlace = coordsSupported ? coordinatePlace(coords!.lat, coords!.lon) : null;
+  const remoteCtl = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    // A new query cancels any slower online search still in flight.
+    remoteCtl.current?.abort();
+    remoteCtl.current = null;
     setRemote([]);
     setRemoteState('idle');
   }, [query]);
+  useEffect(() => () => remoteCtl.current?.abort(), []);
 
   const choose = (p: Place) => {
     setActivePlace(p);
@@ -80,9 +85,13 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   const searchOnline = async () => {
+    remoteCtl.current?.abort();
+    const ctl = new AbortController();
+    remoteCtl.current = ctl;
     setRemoteState('loading');
     try {
-      const r = await api.geocode(query.trim());
+      const r = await api.geocode(query.trim(), ctl.signal);
+      if (ctl.signal.aborted) return;
       setRemote(
         r.data.results.map((x) => ({
           id: x.id,
@@ -98,7 +107,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
       );
       setRemoteState('done');
     } catch {
-      setRemoteState('error');
+      if (!ctl.signal.aborted) setRemoteState('error');
     }
   };
 
@@ -133,7 +142,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
         <span className="stack-sm" style={{ gap: 0 }}>
           <span>{p.name}</span>
           <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-            {sub ?? [p.admin1, `${p.lat.toFixed(2)}°N ${p.lon.toFixed(2)}°E`].filter(Boolean).join(' · ')}
+            {sub ?? [p.admin1, formatCoords(p.lat, p.lon)].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
@@ -150,10 +159,10 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
   );
 
   return (
-    <Sheet open={open} onClose={onClose} title="Choose a location">
+    <Sheet open={open} onClose={onClose} title="Choose a location" initialFocus="#loc-search">
       <div className="stack">
         <div className="field">
-          <label htmlFor="loc-search">Search places in Finland or enter coordinates</label>
+          <label htmlFor="loc-search">Search places in Finland, or enter coordinates anywhere in the Nordic area</label>
           <div className="search-input">
             <Icon name="search" size={18} />
             <input
@@ -177,8 +186,16 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
               {coordPlace ? row(coordPlace, 'Coordinates') : null}
               {local.map((p) => row(p))}
             </ul>
-            {local.length === 0 && !coordPlace ? <p className="subtle">No match in the offline list.</p> : null}
-            {remoteState === 'idle' && !coordPlace ? (
+            {coords && !coordsSupported ? (
+              <p role="status" style={{ color: 'var(--c-amber)' }}>
+                {coordsValid
+                  ? `${formatCoords(coords.lat, coords.lon)} is outside the supported area (the Nordic countries, Baltics and Iceland).`
+                  : 'Those coordinates are not valid. Use latitude, longitude — e.g. 68.9, 27.0.'}
+              </p>
+            ) : local.length === 0 && !coordPlace ? (
+              <p className="subtle">No match in the offline list.</p>
+            ) : null}
+            {remoteState === 'idle' && !coords ? (
               <button type="button" className="btn btn--sm" onClick={searchOnline}>
                 <Icon name="search" size={16} /> Search online for “{query.trim()}”
               </button>

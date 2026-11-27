@@ -170,6 +170,7 @@ export function localAuroraFromKp(p: GeoPoint, kp: number, date: Date): LocalAur
  * driven by this function; we use it only for a qualitative trend indicator.
  */
 export function newellCoupling(speed: number, by: number, bz: number): number {
+  if (!(speed > 0) || !Number.isFinite(by) || !Number.isFinite(bz)) return NaN;
   const bt = Math.sqrt(by * by + bz * bz);
   const theta = Math.atan2(by, bz);
   return (Math.pow(speed, 4 / 3) * Math.pow(bt, 2 / 3) * Math.pow(Math.abs(Math.sin(theta / 2)), 8 / 3)) / 1000;

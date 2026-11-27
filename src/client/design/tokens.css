@@ -53,7 +53,7 @@
   /* Typography */
   --font-display: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --fs-2xs: 0.6875rem;
   --fs-xs: 0.75rem;
@@ -102,6 +102,12 @@
 
   /* Layout */
   --content-max: 1180px;
+
+  /* Stacking */
+  --z-below: -1;
+  --z-raised: 1;
+  --z-sticky: 20;
+  --z-skip: 100;
   --nav-h: 64px;
   --header-h: 60px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);

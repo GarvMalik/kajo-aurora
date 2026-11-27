@@ -110,7 +110,7 @@ svg {
   position: absolute;
   left: var(--s-4);
   top: -100px;
-  z-index: 100;
+  z-index: var(--z-skip);
   padding: var(--s-2) var(--s-4);
   background: var(--c-surface-3);
   border-radius: var(--r-sm);
@@ -135,12 +135,6 @@ svg {
 
 .subtle {
   color: var(--c-text-3);
-}
-
-.serif {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.01em;
 }
 
 .stack {
@@ -220,10 +214,13 @@ svg {
 .prose ul,
 .prose ol,
 .prose p + h3,
-.prose ul + h3 {
+.prose ul + h3,
+.prose p + h2,
+.prose ul + h2 {
   margin-top: var(--s-3);
 }
 
+.prose h2,
 .prose h3 {
   color: var(--c-text);
   font-size: var(--fs-lg);

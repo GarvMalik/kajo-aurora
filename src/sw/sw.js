@@ -3,7 +3,8 @@
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const SHELL_CACHE = `kajo-shell-${VERSION}`;
-const API_CACHE = 'kajo-api-v1';
+const API_CACHE = 'kajo-api-v2';
+const RUNTIME_CACHE = `kajo-runtime-${VERSION}`;
 const TILE_CACHE = 'kajo-tiles-v1';
 const MAX_TILES = 400;
 
@@ -20,7 +21,13 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('kajo-shell-') && k !== SHELL_CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => (k.startsWith('kajo-shell-') && k !== SHELL_CACHE) || (k.startsWith('kajo-runtime-') && k !== RUNTIME_CACHE) || k === 'kajo-api-v1')
+            .map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -36,7 +43,13 @@ async function apiFirst(request) {
   const cache = await caches.open(API_CACHE);
   try {
     const res = await fetch(request);
-    if (res.ok) cache.put(request, res.clone());
+    if (res.ok) {
+      // Remember when this copy was received, so offline views can say how old it is.
+      const headers = new Headers(res.headers);
+      headers.set('X-Kajo-Cached-At', String(Date.now()));
+      const copy = new Response(await res.clone().blob(), { status: res.status, headers });
+      cache.put(request, copy).catch(() => undefined);
+    }
     return res;
   } catch (err) {
     const hit = await cache.match(request);
@@ -66,7 +79,21 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin) {
-    event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+    // Cache-first for static files; lazily loaded chunks (e.g. the map) are cached on first
+    // use so they keep working offline.
+    event.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok && /\.(js|css|woff2?|png|svg|webmanifest)$/.test(url.pathname)) {
+              const copy = res.clone();
+              caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
+            }
+            return res;
+          }),
+      ),
+    );
     return;
   }
 

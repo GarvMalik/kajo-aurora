@@ -155,7 +155,7 @@ Plain settings live in `wrangler.jsonc` under `"vars"` (committed with the code)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MET_USER_AGENT` | `""` → `KajoAurora/<version> <host>` | Your app name + contact for MET Norway |
+| `MET_USER_AGENT` | `""` → `KajoAurora/<version> (+https://<host>)` | Your app name + contact for MET Norway. Required for the validation archive; `/api/health` reports `metnoContactConfigured` |
 | `OPEN_METEO_ENABLED` | `"true"` | `"false"` for commercial use without a key |
 | `REPORTS_ENABLED` | `"false"` | Community sighting reports (needs D1, step 12) |
 | `ARCHIVE_ENABLED` | `"false"` | Validation archive cron (needs D1, step 12) |

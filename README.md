@@ -128,11 +128,16 @@ monetising the site. MET Norway requires your contact in `MET_USER_AGENT`.
 
 ## Test results (27 November 2026)
 
-* **Unit + integration:** 84 tests passing (`npm test`) — scenarios A–J, rules of thumb,
-  astronomy against almanac times and DST, adapters on real recorded payloads, provider
-  failures, stale-if-error caching, Worker routes, privacy rounding.
-* **End-to-end:** 44 tests passing on desktop and mobile (`npm run test:e2e`), including
-  axe WCAG 2.2 AA scans of eight pages with no serious or critical violations.
+* **Unit + integration:** 111 tests passing (`npm test`) — scenarios A–J, rules of thumb,
+  astronomy against almanac times and DST (incl. Lapland after midnight), adapters on real
+  recorded payloads, provider failures, stale-if-error caching, Worker routes, report-endpoint
+  hardening, credential redaction, privacy rounding, and regression tests for every fixed
+  audit item (`tests/unit/audit-regressions.test.ts`).
+* **End-to-end:** 102 tests on desktop and mobile (`npm run test:e2e`): user flows, axe
+  WCAG 2.2 AA + best-practice scans (serious, critical **and moderate**) of eight pages, of
+  night-vision mode and of both dialogs, a no-blue/green/white check in night-vision mode,
+  no horizontal overflow at 320 and 375 px on eight pages, and data-bleed and
+  timeline-selection regressions.
 * **Lint and type check:** clean. **Production build:** passes; Worker 65 kB gzip; Wrangler
   dry-run deploy succeeds.
 * **Production preview in Chrome:** service worker active, app shell precached, offline mode
