@@ -1,0 +1,90 @@
+import { useMemo } from 'react';
+import { buildNightOutlook } from '../../engine/outlook.ts';
+import type { NightOutlook, Place, SourceStatus, SpaceWeatherInputs, WeatherInputs } from '../../engine/types.ts';
+import { useOvation, useSpaceWeather, useWeather } from './useData.ts';
+
+export interface OutlookState {
+  outlook: NightOutlook | null;
+  tomorrow: NightOutlook | null;
+  spaceWeather: SpaceWeatherInputs | null;
+  weather: WeatherInputs | null;
+  sources: SourceStatus[];
+  loading: boolean;
+  /** Some data came from the offline cache (never presented as live). */
+  offline: boolean;
+  /** Oldest time at which any displayed dataset was received by the device. */
+  receivedAt: number | null;
+  refetch: () => void;
+  isFetching: boolean;
+  errors: string[];
+}
+
+/**
+ * Combines the three data streams and runs the forecasting engine on the device.
+ * Keeping the engine client-side means switching places is instant and the outlook is
+ * recomputed every minute as the clock advances (darkness, horizons, freshness).
+ */
+export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: boolean } = {}): OutlookState {
+  const sw = useSpaceWeather();
+  const ov = useOvation();
+  const wx = useWeather(place);
+
+  const spaceWeather = useMemo<SpaceWeatherInputs | null>(() => {
+    if (!sw.data && !ov.data) return null;
+    return {
+      solarWind: sw.data?.data.solarWind ?? null,
+      kp: sw.data?.data.kp ?? null,
+      magnetometers: sw.data?.data.magnetometers ?? null,
+      ovation: ov.data?.data.ovation ?? null,
+    };
+  }, [sw.data, ov.data]);
+
+  const weather = wx.data?.data.weather ?? null;
+
+  const sources = useMemo<SourceStatus[]>(() => {
+    const list: SourceStatus[] = [];
+    if (sw.data) list.push(...sw.data.data.statuses);
+    if (ov.data) list.push(ov.data.data.status);
+    if (weather) list.push(...weather.statuses);
+    return list;
+  }, [sw.data, ov.data, weather]);
+
+  // A source counts as "still loading" only until its first attempt settles: if it fails,
+  // we show the outlook without it (clearly labelled) while retries continue in the background.
+  const waiting = (q: { isPending: boolean; failureCount: number }) => q.isPending && q.failureCount === 0;
+  const stillLoading = waiting(sw) || waiting(ov) || (!!place && waiting(wx));
+
+  // Recompute once per minute (now is minute-granular) or when data changes.
+  const minute = Math.floor(now.getTime() / 60_000);
+  const outlook = useMemo(() => {
+    if (!place || stillLoading) return null;
+    return buildNightOutlook({ place, now: new Date(minute * 60_000), spaceWeather, weather, sources });
+  }, [place, spaceWeather, weather, sources, minute, stillLoading]);
+
+  const tomorrow = useMemo(() => {
+    if (!opts.tomorrow || !outlook || !place) return null;
+    const from = new Date(Date.parse(outlook.night.windowEnd) + 2 * 3600_000);
+    return buildNightOutlook({ place, now: new Date(minute * 60_000), spaceWeather, weather, sources, nightFrom: from });
+  }, [opts.tomorrow, outlook, place, spaceWeather, weather, sources, minute]);
+
+  const received = [sw.data?.receivedAt, ov.data?.receivedAt, wx.data?.receivedAt].filter((x): x is number => typeof x === 'number');
+  const errors = [sw.error, ov.error, wx.error].filter(Boolean).map((e) => (e instanceof Error ? e.message : String(e)));
+
+  return {
+    outlook,
+    tomorrow,
+    spaceWeather,
+    weather,
+    sources,
+    loading: stillLoading && !outlook,
+    offline: !!(sw.data?.offline || ov.data?.offline || wx.data?.offline),
+    receivedAt: received.length ? Math.min(...received) : null,
+    refetch: () => {
+      void sw.refetch();
+      void ov.refetch();
+      void wx.refetch();
+    },
+    isFetching: sw.isFetching || ov.isFetching || wx.isFetching,
+    errors,
+  };
+}

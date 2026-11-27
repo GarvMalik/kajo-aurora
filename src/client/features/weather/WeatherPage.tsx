@@ -1,0 +1,267 @@
+import { useMemo, useState } from 'react';
+import { useApp } from '../../context.ts';
+import type { WeatherModelSeries } from '../../../engine/types.ts';
+import { effectiveCloud } from '../../../engine/weather/sky.ts';
+import { comfortAt } from '../../../engine/weather/comfort.ts';
+import { formatHM } from '../../../engine/time.ts';
+import { Card, ConfidenceBadge, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
+import { HourlyChart } from '../../components/charts.tsx';
+import { ago, pct, temp } from '../../lib/format.ts';
+
+const MODEL_COLORS = ['var(--c-text)', 'var(--c-ice)', 'var(--c-violet)', 'var(--c-amber)', 'var(--c-aurora)'];
+
+export function WeatherPage() {
+  const { weather, place, now, outlook, loading, sources } = useApp();
+  const [modelId, setModelId] = useState<string>('auto');
+  const [span, setSpan] = useState<'night' | '36h'>('night');
+
+  const models = useMemo(() => weather?.models ?? [], [weather]);
+  const primary: WeatherModelSeries | null = useMemo(() => {
+    if (!models.length) return null;
+    if (modelId !== 'auto') return models.find((m) => m.id === modelId) ?? models[0]!;
+    return models.find((m) => m.id === 'metno-locationforecast') ?? models.find((m) => m.cloudLow) ?? models[0]!;
+  }, [models, modelId]);
+
+  const range = useMemo(() => {
+    if (!primary) return { start: 0, end: 0 };
+    const nowHour = Math.floor(now.getTime() / 3600_000) * 3600_000;
+    const startT = span === 'night' && outlook ? Math.max(nowHour, Date.parse(outlook.night.windowStart)) : nowHour;
+    const endT = span === 'night' && outlook ? Date.parse(outlook.night.windowEnd) : nowHour + 36 * 3600_000;
+    const start = primary.time.findIndex((t) => Date.parse(t) >= startT);
+    let end = primary.time.findIndex((t) => Date.parse(t) >= endT);
+    if (end < 0) end = primary.time.length;
+    return { start: Math.max(0, start), end };
+  }, [primary, now, outlook, span]);
+
+  if (loading) {
+    return (
+      <div className="page">
+        <Skeleton h={300} />
+      </div>
+    );
+  }
+
+  const times = primary ? primary.time.slice(range.start, range.end) : [];
+  const slice = <T,>(a: (T | null)[] | null | undefined) => (a ? a.slice(range.start, range.end) : times.map(() => null));
+  const obs = weather?.observation ?? null;
+  const focus = outlook?.current ?? outlook?.hours.find((h) => h.category !== 'too-bright') ?? null;
+  const comfort = focus ? comfortAt(weather, new Date(focus.time)) : null;
+
+  // Effective cloud per model aligned to the primary model's hours (for the comparison chart).
+  const modelCloud = models.map((m, k) => ({
+    label: m.label,
+    color: MODEL_COLORS[k % MODEL_COLORS.length]!,
+    values: times.map((t) => {
+      const i = m.time.indexOf(t);
+      if (i < 0) return null;
+      return effectiveCloud({ total: m.cloudTotal[i] ?? null, low: m.cloudLow?.[i] ?? null, mid: m.cloudMid?.[i] ?? null, high: m.cloudHigh?.[i] ?? null, fog: m.fog?.[i] ?? null }).value;
+    }),
+  }));
+
+  return (
+    <div className="page">
+      <div className="stack-sm">
+        <span className="eyebrow">Weather · {place.name}</span>
+        <h1 className="page-title">Viewing weather</h1>
+        <p className="page-intro">
+          Clouds decide most aurora nights. Kajo compares several weather models and the nearest station observation rather than trusting any single forecast.
+        </p>
+      </div>
+
+      {!weather || models.length === 0 ? (
+        <div style={{ marginTop: 'var(--s-5)' }}>
+          <Notice tone="warning">Weather information is currently unavailable for this location. The aurora outlook is less certain until it returns.</Notice>
+        </div>
+      ) : null}
+
+      <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
+        <Card eyebrow="Now" title={focus ? `${pct(focus.sky.effectiveCloud)} cloud` : '—'}>
+          {focus ? (
+            <div className="stack-sm">
+              <span className="muted">{focus.sky.level.replace('-', ' ')} · models {focus.sky.agreement.replace('-', ' ')}</span>
+              <ConfidenceBadge level={focus.sky.confidence} />
+            </div>
+          ) : (
+            <p className="subtle">No forecast for this hour.</p>
+          )}
+        </Card>
+        <Card eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `${obs.cloudOktas}/8 cloud` : 'No cloud report') : 'No station nearby'}>
+          {obs ? (
+            <div className="stack-sm">
+              <span className="muted">
+                FMI · {obs.stationName} ({Math.round(obs.distanceKm)} km)
+              </span>
+              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+                {temp(obs.temperature)} · visibility {obs.visibilityM !== null ? `${(obs.visibilityM / 1000).toFixed(0)} km` : '—'} · measured {ago(obs.time, now)}
+              </span>
+            </div>
+          ) : (
+            <p className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>
+              FMI observations are used when a station within 60 km reports recently.
+            </p>
+          )}
+        </Card>
+        <Card eyebrow="Comfort" title={comfort?.feelsLike !== null && comfort ? `Feels like ${temp(comfort.feelsLike)}` : '—'}>
+          {comfort?.messages.length ? (
+            <ul className="hour-detail__notes" style={{ marginTop: 0 }}>
+              {comfort.messages.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="subtle">—</p>
+          )}
+        </Card>
+      </div>
+
+      {primary ? (
+        <>
+          <div className="row wrap" style={{ marginTop: 'var(--s-8)', justifyContent: 'space-between' }}>
+            <Segmented
+              label="Time span"
+              value={span}
+              onChange={setSpan}
+              options={[
+                { value: 'night', label: 'Tonight' },
+                { value: '36h', label: 'Next 36 h' },
+              ]}
+            />
+            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)' }}>
+              <span className="subtle">Model</span>
+              <select className="select" style={{ minHeight: 36, width: 'auto' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                <option value="auto">Best available ({primary.label})</option>
+                {models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <Section title="Cloud layers" id="clouds" intro="Low and mid clouds usually hide aurora completely; thin high cloud (cirrus) often lets bright aurora through, so Kajo counts it only partly.">
+            <Card>
+              {primary.cloudLow ? (
+                <HourlyChart
+                  times={times}
+                  tz={place.timezone}
+                  unit="%"
+                  min={0}
+                  max={100}
+                  label="Cloud cover by layer"
+                  series={[
+                    { label: 'Low', color: 'var(--viz-cloud-low)', values: slice(primary.cloudLow), kind: 'area' },
+                    { label: 'Mid', color: 'var(--viz-cloud-mid)', values: slice(primary.cloudMid), kind: 'line' },
+                    { label: 'High', color: 'var(--viz-cloud-high)', values: slice(primary.cloudHigh), kind: 'line', dashed: true },
+                    { label: 'Total', color: 'var(--c-text)', values: slice(primary.cloudTotal), kind: 'line' },
+                  ]}
+                />
+              ) : (
+                <>
+                  <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Total cloud cover" series={[{ label: 'Total cloud', color: 'var(--c-text)', values: slice(primary.cloudTotal) }]} />
+                  <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+                    This model provides total cloud only.
+                  </p>
+                </>
+              )}
+            </Card>
+          </Section>
+
+          <Section title="Do the models agree?" id="models" intro="Effective cloud for aurora viewing from each model. Wide disagreement means the cloud forecast is genuinely uncertain.">
+            <Card>
+              <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Effective cloud by weather model" series={modelCloud} />
+            </Card>
+          </Section>
+
+          <div className="grid-2">
+            <Section title="Temperature" id="temp">
+              <Card>
+                <HourlyChart
+                  times={times}
+                  tz={place.timezone}
+                  unit="°"
+                  label="Temperature and feels-like temperature"
+                  series={[
+                    { label: 'Temperature', color: 'var(--c-amber)', values: slice(primary.temperature) },
+                    { label: 'Feels like', color: 'var(--c-ice)', values: slice(primary.apparentTemperature), dashed: true },
+                  ]}
+                />
+              </Card>
+            </Section>
+            <Section title="Wind & precipitation" id="wind">
+              <Card>
+                <HourlyChart
+                  times={times}
+                  tz={place.timezone}
+                  unit=""
+                  min={0}
+                  label="Wind gusts (m/s) and precipitation (mm/h)"
+                  series={[
+                    { label: 'Precipitation mm/h', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar' },
+                    { label: 'Gusts m/s', color: 'var(--c-violet)', values: slice(primary.windGust) },
+                    { label: 'Wind m/s', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dashed: true },
+                  ]}
+                />
+              </Card>
+            </Section>
+          </div>
+
+          <Section title="Hour table" id="table">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Scrollable table">
+              <table className="table">
+                <caption className="visually-hidden">Hourly weather for {place.name}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Cloud</th>
+                    <th scope="col">Low / mid / high</th>
+                    <th scope="col">Fog</th>
+                    <th scope="col">Temp.</th>
+                    <th scope="col">Feels</th>
+                    <th scope="col">Wind / gust</th>
+                    <th scope="col">Precip.</th>
+                    <th scope="col">Precip. prob.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {times.map((t, k) => {
+                    const i = range.start + k;
+                    return (
+                      <tr key={t}>
+                        <th scope="row" className="tabular">{formatHM(t, place.timezone)}</th>
+                        <td>{pct(primary.cloudTotal[i])}</td>
+                        <td className="subtle">
+                          {pct(primary.cloudLow?.[i])} / {pct(primary.cloudMid?.[i])} / {pct(primary.cloudHigh?.[i])}
+                        </td>
+                        <td>{primary.fog ? pct(primary.fog[i]) : '—'}</td>
+                        <td>{temp(primary.temperature?.[i])}</td>
+                        <td>{temp(primary.apparentTemperature?.[i])}</td>
+                        <td>
+                          {primary.windSpeed?.[i] != null ? Math.round(primary.windSpeed[i]!) : '—'} / {primary.windGust?.[i] != null ? Math.round(primary.windGust[i]!) : '—'} m/s
+                        </td>
+                        <td>{primary.precipitation?.[i] != null ? `${primary.precipitation[i]!.toFixed(1)} mm` : '—'}</td>
+                        <td>{primary.precipitationProbability?.[i] != null ? `${Math.round(primary.precipitationProbability[i]!)} %` : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>
+              Precipitation probability is shown for information only — it is never used as a cloud amount.
+            </p>
+          </Section>
+        </>
+      ) : null}
+
+      <Section title="Weather sources" id="wx-sources">
+        <SourceChips sources={sources.filter((s) => s.provider === 'MET Norway' || s.provider === 'Open-Meteo' || s.id === 'fmi-observation')} now={now} />
+        <div className="row wrap" style={{ marginTop: 'var(--s-3)', gap: 'var(--s-2)' }}>
+          <Pill>Data from MET Norway (CC BY 4.0)</Pill>
+          <Pill>Weather data by Open-Meteo.com (CC BY 4.0)</Pill>
+          <Pill>Observations: FMI (CC BY 4.0)</Pill>
+        </div>
+      </Section>
+    </div>
+  );
+}

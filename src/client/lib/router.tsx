@@ -1,0 +1,41 @@
+import { createContext, useCallback, useContext, useEffect, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
+
+/** Minimal History-API router: the app has a handful of flat routes, no params. */
+const RouterCtx = createContext<{ path: string; navigate: (to: string) => void }>({ path: '/', navigate: () => undefined });
+
+export function RouterProvider({ children }: { children: ReactNode }) {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const navigate = useCallback((to: string) => {
+    if (to === window.location.pathname + window.location.search) return;
+    window.history.pushState({}, '', to);
+    setPath(new URL(to, window.location.origin).pathname);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+  return <RouterCtx.Provider value={{ path, navigate }}>{children}</RouterCtx.Provider>;
+}
+
+export const useRouter = () => useContext(RouterCtx);
+
+export function Link({ to, children, onClick, ...rest }: { to: string } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const { navigate, path } = useRouter();
+  return (
+    <a
+      href={to}
+      aria-current={path === to ? 'page' : undefined}
+      onClick={(e) => {
+        onClick?.(e);
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        navigate(to);
+      }}
+      {...rest}
+    >
+      {children}
+    </a>
+  );
+}

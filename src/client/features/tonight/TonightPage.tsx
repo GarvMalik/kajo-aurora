@@ -1,0 +1,291 @@
+import { useMemo, useState } from 'react';
+import { useApp } from '../../context.ts';
+import type { HourAssessment, NightOutlook } from '../../../engine/types.ts';
+import { comfortAt } from '../../../engine/weather/comfort.ts';
+import { formatDay, formatHM, formatWindow } from '../../../engine/time.ts';
+import { RECOMMENDATION_LABEL } from '../../../engine/outlook.ts';
+import { Card, CategoryMeter, ConfidenceBadge, Disclosure, Notice, Pill, Section, Skeleton, SourceChips } from '../../components/ui.tsx';
+import { Icon, type IconName } from '../../components/Icon.tsx';
+import { NightStrip } from '../../components/charts.tsx';
+import { Link, useRouter } from '../../lib/router.tsx';
+import { RECOMMENDATION_TONE, pct, temp } from '../../lib/format.ts';
+import { CloudGapCard } from '../cloudgap/CloudGapCard.tsx';
+import { SpaceWeatherCard } from './SpaceWeatherCard.tsx';
+import { SightingSheet } from '../reports/SightingSheet.tsx';
+import { ComparePreview } from '../compare/ComparePage.tsx';
+
+const FACTOR_ICON: Record<string, IconName> = {
+  activity: 'aurora',
+  clouds: 'cloud',
+  darkness: 'moon',
+  moon: 'moon',
+  weather: 'snow',
+  data: 'alert',
+  timing: 'clock',
+};
+
+export function TonightPage() {
+  const { outlook, loading, place, now, sources, errors, weather, spaceWeather, openLocation } = useApp();
+  const [sightingOpen, setSightingOpen] = useState(false);
+
+  if (loading || !outlook) {
+    return (
+      <div className="page">
+        <div className="hero hero--loading" aria-busy="true">
+          <Skeleton h={14} w={180} />
+          <Skeleton h={56} w="70%" />
+          <Skeleton h={18} w="90%" />
+          <span className="visually-hidden" role="status">
+            Loading tonight’s outlook for {place.name}…
+          </span>
+        </div>
+        {errors.length ? <Notice tone="warning">{errors[0]}</Notice> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="page tonight">
+      <Hero outlook={outlook} now={now} onChangePlace={openLocation} />
+      <Dimensions outlook={outlook} />
+
+      <Card className="night-card" eyebrow={`${formatDay(outlook.night.windowStart, place.timezone)} → ${formatDay(outlook.night.windowEnd, place.timezone)}`} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
+        <NightStrip hours={outlook.hours} tz={place.timezone} />
+        <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Higher bar = more favourable</span>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-cloud)', opacity: 0.6 }} />Haze = cloud</span>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-twilight)' }} />Twilight</span>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--viz-dark)', border: '1px solid var(--c-line-2)' }} />Dark</span>
+        </div>
+      </Card>
+
+      <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
+        <WhyCard outlook={outlook} />
+        <div className="stack">
+          <CloudGapCard compact />
+          <ComfortCard outlook={outlook} />
+        </div>
+      </div>
+
+      <Section title="Space weather now" id="sw-now" intro="What the Sun and Earth’s magnetic field are doing — the raw ingredients of the activity estimate.">
+        <SpaceWeatherCard spaceWeather={spaceWeather} />
+      </Section>
+
+      <ComparePreview />
+
+      <Section title="Out there?" id="actions">
+        <div className="grid-2">
+          <Card title="Log what you saw" eyebrow="Your sightings">
+            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+              Keep a private log of sightings — including nights you saw nothing. Honest negatives are just as valuable for understanding the forecast.
+            </p>
+            <button type="button" className="btn" style={{ marginTop: 'var(--s-4)' }} onClick={() => setSightingOpen(true)}>
+              <Icon name="eye" size={18} /> Log a sighting
+            </button>
+          </Card>
+          <Card title="Photograph it" eyebrow="Guide">
+            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+              Starting points for phones and cameras, and why there is no single “correct” setting.
+            </p>
+            <Link to="/guide" className="btn" style={{ marginTop: 'var(--s-4)' }}>
+              <Icon name="camera" size={18} /> Photography guide
+            </Link>
+          </Card>
+        </div>
+      </Section>
+
+      <Section title="Data behind this forecast" id="provenance" action={<Link to="/science" className="btn btn--sm">How we calculate this</Link>}>
+        <SourceChips sources={sources} now={now} />
+        {outlook.staleInputsExcluded ? (
+          <div style={{ marginTop: 'var(--s-3)' }}>
+            <Notice tone="warning">Some inputs were outdated and were excluded from the current assessment.</Notice>
+          </div>
+        ) : null}
+        {!weather ? null : weather.models.length === 0 ? (
+          <div style={{ marginTop: 'var(--s-3)' }}>
+            <Notice tone="warning">No weather model could be reached. Local sky conditions are unknown.</Notice>
+          </div>
+        ) : null}
+      </Section>
+
+      <SightingSheet open={sightingOpen} onClose={() => setSightingOpen(false)} />
+    </div>
+  );
+}
+
+function Hero({ outlook, now, onChangePlace }: { outlook: NightOutlook; now: Date; onChangePlace: () => void }) {
+  const tz = outlook.place.timezone;
+  const tone = RECOMMENDATION_TONE[outlook.recommendation];
+  const best = outlook.bestWindow;
+  const cat = outlook.probability.kind === 'category' ? outlook.probability.category : 'unknown';
+  return (
+    <section className="hero" data-tone={tone} aria-labelledby="hero-title">
+      <div className="hero__glow" aria-hidden="true" />
+      <div className="hero__inner">
+        <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
+          <span className="eyebrow">
+            Tonight · {formatDay(now, tz)} ·{' '}
+            <button type="button" className="link-btn eyebrow" onClick={onChangePlace} style={{ textTransform: 'none', letterSpacing: 0 }}>
+              {outlook.place.name}
+            </button>
+          </span>
+        </div>
+        <div className="hero__badge" data-tone={tone}>
+          {RECOMMENDATION_LABEL[outlook.recommendation]}
+        </div>
+        <h1 id="hero-title" className="hero__title" aria-live="polite">
+          {outlook.headline}
+        </h1>
+        <p className="hero__summary">{outlook.summary}</p>
+        <div className="hero__facts">
+          <div className="hero__fact">
+            <span className="eyebrow">Viewing outlook</span>
+            <CategoryMeter category={cat} />
+          </div>
+          <div className="hero__fact">
+            <span className="eyebrow">Forecast confidence</span>
+            <ConfidenceBadge level={outlook.confidence} />
+          </div>
+          <div className="hero__fact">
+            <span className="eyebrow">Most promising</span>
+            <span className="hero__window tabular">
+              {best ? formatWindow(best.start, best.end, tz) : outlook.recommendation === 'too-bright' ? 'No dark hours' : 'No promising window'}
+            </span>
+            {best && best.resolutionHours > 1 ? <span className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>timing ±3 h (Kp blocks)</span> : null}
+          </div>
+        </div>
+        <p className="hero__note">
+          <Icon name="info" size={14} />
+          {outlook.probability.kind === 'category'
+            ? 'Shown as an outlook category, not a percentage: historical accuracy is not yet established.'
+            : `Estimated chance of visibility: ${Math.round(outlook.probability.probability * 100)} %`}{' '}
+          <Link to="/science">Why?</Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function dimensionIcon(k: string): IconName {
+  return k === 'activity' ? 'aurora' : k === 'sky' ? 'cloud' : 'moon';
+}
+
+function Dimensions({ outlook }: { outlook: NightOutlook }) {
+  const d = outlook.dimensions;
+  const items = [
+    { key: 'activity', title: 'Aurora activity', dim: d.activity, help: 'How favourable space weather is for aurora at your latitude.' },
+    { key: 'sky', title: 'Sky visibility', dim: d.sky, help: 'Whether clouds, fog or precipitation will block the view.' },
+    { key: 'darkness', title: 'Darkness', dim: d.darkness, help: 'Twilight and moonlight. Calculated, not forecast.' },
+  ];
+  return (
+    <div className="dims" role="list" aria-label="The three dimensions of tonight's outlook">
+      {items.map((it) => (
+        <article key={it.key} className="dim" role="listitem" data-level={it.dim.level}>
+          <div className="row" style={{ gap: 'var(--s-2)' }}>
+            <span className="dim__icon">
+              <Icon name={dimensionIcon(it.key)} size={18} />
+            </span>
+            <span className="eyebrow">{it.title}</span>
+          </div>
+          <p className="dim__label">{it.dim.label}</p>
+          <p className="dim__detail">{it.dim.detail}</p>
+          {it.dim.later ? (
+            <p className="dim__later">
+              <Icon name="arrowUp" size={14} style={{ transform: 'rotate(90deg)' }} />
+              <span>
+                <strong>{it.dim.later.label}</strong> around {it.dim.later.timeLabel}
+                <span className="subtle"> · {it.dim.later.confidence} confidence</span>
+              </span>
+            </p>
+          ) : null}
+          <div className="row" style={{ marginTop: 'auto', justifyContent: 'space-between' }}>
+            <ConfidenceBadge level={it.dim.confidence} compact />
+            <span className="visually-hidden">{it.help}</span>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function WhyCard({ outlook }: { outlook: NightOutlook }) {
+  return (
+    <Card title="Why this forecast?" eyebrow="Explanation">
+      <ul className="reason-list">
+        {outlook.reasons.map((r, i) => (
+          <li key={i} className="reason" data-tone={r.tone}>
+            <Icon name={FACTOR_ICON[r.factor] ?? 'info'} className="reason__icon" />
+            <span>{r.text}</span>
+          </li>
+        ))}
+      </ul>
+      {outlook.changeFactors.length ? (
+        <div style={{ marginTop: 'var(--s-5)' }}>
+          <Disclosure summary="What could change this?" icon="refresh">
+            <ul className="reason-list">
+              {outlook.changeFactors.map((c, i) => (
+                <li key={i} className="reason" data-tone="neutral">
+                  <Icon name="chevronRight" className="reason__icon" />
+                  <span>{c}</span>
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </div>
+      ) : null}
+      <div style={{ marginTop: 'var(--s-3)' }}>
+        <Disclosure summary="About the confidence rating" icon="info">
+          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            Confidence describes how reliable the inputs behind tonight’s conclusion are — data freshness, agreement between weather models, how far ahead
+            we are forecasting and whether key measurements are missing. It is separate from how good the outlook is: a confident “not favourable” is common.
+          </p>
+          {outlook.confidenceReasons.length ? (
+            <ul className="reason-list" style={{ marginTop: 'var(--s-3)' }}>
+              {outlook.confidenceReasons.slice(0, 5).map((c, i) => (
+                <li key={i} className="reason" data-tone="neutral">
+                  <Icon name="chevronRight" className="reason__icon" />
+                  <span>{c}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Disclosure>
+      </div>
+    </Card>
+  );
+}
+
+function ComfortCard({ outlook }: { outlook: NightOutlook }) {
+  const { weather } = useApp();
+  const { navigate } = useRouter();
+  const focus: HourAssessment | null = useMemo(() => {
+    const peak = outlook.bestWindow ? outlook.hours.find((h) => h.time === outlook.bestWindow!.peak) : null;
+    return peak ?? outlook.current ?? outlook.hours.find((h) => h.category !== 'too-bright') ?? outlook.hours[0] ?? null;
+  }, [outlook]);
+  if (!focus) return null;
+  const c = comfortAt(weather, new Date(focus.time));
+  return (
+    <Card title={`Outdoors around ${formatHM(focus.time, outlook.place.timezone)}`} eyebrow="Comfort" action={<button type="button" className="btn btn--sm" onClick={() => navigate('/weather')}>Weather</button>}>
+      {c.temperature === null ? (
+        <p className="subtle">Weather data unavailable.</p>
+      ) : (
+        <div className="stack-sm">
+          <div className="comfort">
+            <span className="comfort__temp tabular">{temp(c.temperature)}</span>
+            <span className="muted">feels like {temp(c.feelsLike)}</span>
+            {c.windGust !== null ? <Pill icon="wind">gusts {Math.round(c.windGust)} m/s</Pill> : null}
+            {focus.sky.effectiveCloud !== null ? <Pill icon="cloud">{pct(focus.sky.effectiveCloud)} cloud</Pill> : null}
+          </div>
+          <ul className="reason-list">
+            {c.messages.map((m, i) => (
+              <li key={i} className="reason" data-tone={c.severity === 'harsh' ? 'warning' : 'neutral'}>
+                <Icon name="thermometer" className="reason__icon" />
+                <span>{m}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}

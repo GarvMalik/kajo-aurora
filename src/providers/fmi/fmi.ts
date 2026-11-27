@@ -1,0 +1,187 @@
+import type { GeoPoint, MagnetometerData, MagnetometerStation, WeatherObservation } from '../../engine/types.ts';
+import { distanceKm, geomagnetic } from '../../engine/geo/geo.ts';
+import { fetchText, type FetchOptions } from '../http.ts';
+
+/**
+ * Finnish Meteorological Institute open data (WFS 2.0). Licence: CC BY 4.0.
+ * Limits observed in response headers (2026-11-27): 1000 requests / 5 min, 50 000 / day.
+ */
+export const FMI_WFS = 'https://opendata.fmi.fi/wfs';
+const PROVIDER = 'Finnish Meteorological Institute';
+
+function wfsUrl(storedQuery: string, params: Record<string, string>): string {
+  const q = new URLSearchParams({ service: 'WFS', version: '2.0.0', request: 'getFeature', storedquery_id: storedQuery, ...params });
+  return `${FMI_WFS}?${q.toString()}`;
+}
+
+const isoMinute = (d: Date) => d.toISOString().slice(0, 16) + ':00Z';
+
+/* ------------------------------------------------------------------ Magnetometers */
+
+/**
+ * FMI IMAGE magnetometer stations in the open-data feed and their auroral RX thresholds.
+ * Published thresholds (FMI Auroras Now! service, Kauristie et al. 2016, doi:10.5194/gi-5-253-2016):
+ *   KEV 326 nT, MUO 303 nT, OUJ 167 nT, HAN 77 nT, NUR 64 nT.
+ * When the hourly range of the north component exceeds the threshold, auroras are seen
+ * near the station with >80 % probability (camera statistics). Thresholds for other
+ * stations are interpolated linearly in geomagnetic latitude and marked as such.
+ */
+const PUBLISHED: Record<string, number> = { KEV: 326, MUO: 303, OUJ: 167, HAN: 77, NUR: 64 };
+
+export const FMI_MAGNETOMETERS: { code: string; name: string; lat: number; lon: number }[] = [
+  { code: 'KEV', name: 'Kevo', lat: 69.75637, lon: 27.00678 },
+  { code: 'KIL', name: 'Kilpisjärvi', lat: 69.058, lon: 20.7747 },
+  { code: 'IVA', name: 'Ivalo', lat: 68.559, lon: 27.289 },
+  { code: 'MUO', name: 'Muonio', lat: 68.0224, lon: 23.5201 },
+  { code: 'PEL', name: 'Pello', lat: 66.9042, lon: 24.0798 },
+  { code: 'RAN', name: 'Ranua', lat: 65.89567, lon: 26.40917 },
+  { code: 'OUJ', name: 'Oulujärvi', lat: 64.5107, lon: 27.2267 },
+  { code: 'MEK', name: 'Mekrijärvi', lat: 62.774, lon: 30.968 },
+  { code: 'HAN', name: 'Hankasalmi', lat: 62.254, lon: 26.5965 },
+  { code: 'NUR', name: 'Nurmijärvi', lat: 60.508, lon: 24.655 },
+];
+
+export function stationThreshold(code: string, lat: number, lon: number): { threshold: number; published: boolean } {
+  const pub = PUBLISHED[code];
+  if (pub !== undefined) return { threshold: pub, published: true };
+  const pts = FMI_MAGNETOMETERS.filter((s) => PUBLISHED[s.code] !== undefined)
+    .map((s) => ({ m: geomagnetic(s).mlat, t: PUBLISHED[s.code]! }))
+    .sort((a, b) => a.m - b.m);
+  const m = geomagnetic({ lat, lon }).mlat;
+  if (m <= pts[0]!.m) return { threshold: pts[0]!.t, published: false };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    if (m <= b.m) return { threshold: Math.round(a.t + ((m - a.m) / (b.m - a.m)) * (b.t - a.t)), published: false };
+  }
+  return { threshold: pts[pts.length - 1]!.t, published: false };
+}
+
+const ELEMENT_RE =
+  /<gml:pos>\s*([-\d.]+)\s+([-\d.]+)\s*<\/gml:pos>[\s\S]*?<BsWfs:Time>([^<]+)<\/BsWfs:Time>[\s\S]*?<BsWfs:ParameterName>([^<]+)<\/BsWfs:ParameterName>[\s\S]*?<BsWfs:ParameterValue>([^<]*)<\/BsWfs:ParameterValue>/g;
+
+/** Parse the "simple" feature format into per-station X-component samples. */
+export function parseMagnetometers(xml: string, fetchedAt: string): MagnetometerData {
+  const byStation = new Map<string, { time: string; x: number }[]>();
+  ELEMENT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = ELEMENT_RE.exec(xml))) {
+    if (!m[4]!.startsWith('MAGNX')) continue;
+    const v = Number(m[5]);
+    if (!Number.isFinite(v)) continue;
+    const key = `${Number(m[1]).toFixed(3)},${Number(m[2]).toFixed(3)}`;
+    const arr = byStation.get(key) ?? [];
+    arr.push({ time: m[3]!, x: v });
+    byStation.set(key, arr);
+  }
+  const stations: MagnetometerStation[] = [];
+  for (const [key, samples] of byStation) {
+    const [lat, lon] = key.split(',').map(Number) as [number, number];
+    const known = FMI_MAGNETOMETERS.reduce((best, s) => (distanceKm(s, { lat, lon }) < distanceKm(best, { lat, lon }) ? s : best));
+    if (distanceKm(known, { lat, lon }) > 5) continue;
+    samples.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    const latest = samples[samples.length - 1]!;
+    const windowStart = Date.parse(latest.time) - 60 * 60_000;
+    const hour = samples.filter((s) => Date.parse(s.time) >= windowStart);
+    const xs = hour.map((s) => s.x);
+    const rx = xs.length >= 45 ? Math.max(...xs) - Math.min(...xs) : null;
+    const { threshold, published } = stationThreshold(known.code, known.lat, known.lon);
+    stations.push({
+      code: known.code,
+      name: known.name,
+      lat: known.lat,
+      lon: known.lon,
+      rx: rx === null ? null : Math.round(rx * 10) / 10,
+      threshold,
+      thresholdPublished: published,
+      latestTime: new Date(latest.time).toISOString(),
+      samples: hour.length,
+    });
+  }
+  stations.sort((a, b) => b.lat - a.lat);
+  const latest = stations.map((s) => s.latestTime).filter((t): t is string => !!t).sort().at(-1) ?? null;
+  return {
+    stations,
+    status: {
+      id: 'fmi-magnetometers',
+      label: 'FMI ground magnetometers (IMAGE network)',
+      provider: PROVIDER,
+      state: stations.length === 0 ? 'unavailable' : 'ok',
+      dataTime: latest,
+      fetchedAt,
+      notes: stations.length ? [] : ['No magnetometer stations reported data.'],
+    },
+  };
+}
+
+export async function fetchMagnetometers(now: Date, opts: FetchOptions = {}): Promise<MagnetometerData> {
+  const url = wfsUrl('fmi::observations::magnetometer::simple', {
+    starttime: isoMinute(new Date(now.getTime() - 65 * 60_000)),
+    endtime: isoMinute(now),
+    timestep: '1',
+    parameters: 'MAGNX_PT1M_AVG',
+  });
+  const { text } = await fetchText(url, { timeoutMs: 10000, ...opts });
+  return parseMagnetometers(text, new Date().toISOString());
+}
+
+/* ------------------------------------------------------------------ Weather observations */
+
+/** Parse fmi::observations::weather::multipointcoverage into the latest record per station. */
+export function parseObservations(xml: string, origin: GeoPoint): WeatherObservation[] {
+  const fields = [...xml.matchAll(/<swe:field name="([^"]+)"/g)].map((m) => m[1]!);
+  const stations = [...xml.matchAll(/<gml:Point gml:id="point-(\d+)"[\s\S]*?<gml:name>([^<]*)<\/gml:name>\s*<gml:pos>\s*([-\d.]+)\s+([-\d.]+)\s*<\/gml:pos>/g)].map(
+    (m) => ({ id: m[1]!, name: m[2]!, lat: Number(m[3]), lon: Number(m[4]) }),
+  );
+  const posBlock = /<gmlcov:positions>([\s\S]*?)<\/gmlcov:positions>/.exec(xml)?.[1] ?? '';
+  const valBlock = /<gml:doubleOrNilReasonTupleList>([\s\S]*?)<\/gml:doubleOrNilReasonTupleList>/.exec(xml)?.[1] ?? '';
+  const positions = posBlock.trim().split(/\n/).map((l) => l.trim().split(/\s+/).map(Number));
+  const values = valBlock.trim().split(/\n/).map((l) => l.trim().split(/\s+/).map(Number));
+  const latest = new Map<string, WeatherObservation>();
+  const idx = (name: string) => fields.indexOf(name);
+  const pick = (row: number[], name: string) => {
+    const i = idx(name);
+    const v = i >= 0 ? row[i] : undefined;
+    return v === undefined || !Number.isFinite(v) ? null : v;
+  };
+  positions.forEach((p, k) => {
+    const [lat, lon, epoch] = p as [number, number, number];
+    const row = values[k];
+    if (!row || !Number.isFinite(epoch)) return;
+    const st = stations.find((s) => Math.abs(s.lat - lat) < 1e-4 && Math.abs(s.lon - lon) < 1e-4);
+    if (!st) return;
+    const obs: WeatherObservation = {
+      stationName: st.name,
+      stationId: st.id,
+      lat,
+      lon,
+      distanceKm: Math.round(distanceKm(origin, { lat, lon }) * 10) / 10,
+      time: new Date(epoch * 1000).toISOString(),
+      cloudOktas: pick(row, 'n_man'),
+      visibilityM: pick(row, 'vis'),
+      temperature: pick(row, 't2m'),
+      windSpeed: pick(row, 'ws_10min'),
+      windGust: pick(row, 'wg_10min'),
+      presentWeather: pick(row, 'wawa'),
+    };
+    const prev = latest.get(st.id);
+    // Keep the latest record that actually reports cloud amount, else the latest record.
+    if (!prev || (obs.cloudOktas !== null && (prev.cloudOktas === null || obs.time > prev.time)) || (prev.cloudOktas === null && obs.time > prev.time)) {
+      latest.set(st.id, obs);
+    }
+  });
+  return [...latest.values()].sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+/** Nearest station (≤ 60 km) with a recent cloud observation, if any. */
+export async function fetchNearestObservation(p: GeoPoint, now: Date, opts: FetchOptions = {}): Promise<WeatherObservation | null> {
+  const bbox = [p.lon - 1.1, p.lat - 0.55, p.lon + 1.1, p.lat + 0.55].map((v) => v.toFixed(2)).join(',');
+  const url = wfsUrl('fmi::observations::weather::multipointcoverage', {
+    bbox,
+    starttime: isoMinute(new Date(now.getTime() - 90 * 60_000)),
+    parameters: 't2m,n_man,vis,ws_10min,wg_10min,wawa',
+  });
+  const { text } = await fetchText(url, { timeoutMs: 8000, ...opts });
+  const list = parseObservations(text, p).filter((o) => o.distanceKm <= 60);
+  return list.find((o) => o.cloudOktas !== null) ?? list[0] ?? null;
+}
