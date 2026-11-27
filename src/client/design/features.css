@@ -111,10 +111,10 @@
 
 .hero__title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   font-size: var(--fs-display);
   line-height: var(--lh-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   max-width: 18ch;
   text-wrap: balance;
 }
@@ -265,8 +265,22 @@
   padding: 0;
 }
 
+.strip-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--r-md);
+}
+
+/* Phones: each hour stays ≥ 28 px wide (WCAG 2.5.8 needs 24 px); the strip scrolls. */
+@media (max-width: 719px) {
+  .strip {
+    min-width: max(100%, calc(var(--n) * 28px));
+  }
+}
+
 .strip__item {
   display: flex;
+  min-width: 24px;
 }
 
 .strip__item > .strip__col {
@@ -299,6 +313,10 @@ button.strip__col {
   width: 70%;
   max-width: 22px;
   border-radius: 3px 3px 1px 1px;
+  /* Dark ring keeps even the lowest category ≥ 3:1 against twilight/day shading. */
+  box-shadow: 0 0 0 2px var(--viz-dark);
+  position: relative;
+  z-index: var(--z-raised);
   transition: height var(--dur-3) var(--ease-out);
 }
 
@@ -408,27 +426,6 @@ button.strip__col {
 .timeline__conf li {
   display: flex;
   justify-content: center;
-}
-
-.timeline__confdot {
-  justify-self: center;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c-line-2);
-}
-
-.timeline__confdot[data-level='high'] {
-  background: var(--c-text);
-}
-.timeline__confdot[data-level='medium'] {
-  background: var(--c-text-3);
-}
-.timeline__confdot[data-level='low'] {
-  background: var(--c-amber);
-}
-.timeline__confdot[data-level='insufficient'] {
-  background: var(--c-rose);
 }
 
 .timeline__hour {
@@ -668,6 +665,8 @@ button.strip__col {
 
 .formula {
   font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.02em;
   font-size: var(--fs-2xl);
   text-align: center;
   padding: var(--s-4) 0;
@@ -738,10 +737,6 @@ button.strip__col {
   scroll-snap-align: start;
 }
 
-.compare-tile:hover {
-  border-color: var(--c-line-2);
-  background: var(--c-surface-2);
-}
 
 .compare-tile.is-active {
   border-color: color-mix(in srgb, var(--c-ice) 50%, transparent);
@@ -895,6 +890,16 @@ button.strip__col {
   filter: invert(0.85);
 }
 
+.maplibregl-ctrl-attrib-button {
+  /* Transparent so the filter only recolours the icon, not a background. */
+  background-color: transparent !important;
+  filter: invert(0.85);
+}
+
+:root[data-night-vision='true'] .maplibregl-ctrl-attrib-button {
+  filter: invert(1) sepia(1) saturate(8) hue-rotate(-35deg) brightness(0.75);
+}
+
 /* ================================================================== Tonight spacing */
 .tonight .night-card {
   margin-top: 0;
@@ -928,4 +933,142 @@ button.strip__col {
 
 :root[data-night-vision='true'] .strip__hour {
   color: var(--c-text);
+}
+
+/* ================================================================== Tonight: audit v3 */
+.hero__window-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--c-text);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--c-line-2);
+}
+.hero__window-link svg {
+  color: var(--c-text-3);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
+.dim--link {
+  color: inherit;
+  text-decoration: none;
+}
+.dim__chev {
+  color: var(--c-text-3);
+}
+
+.action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-6);
+}
+.action-strip .btn {
+  flex: 1 1 180px;
+  justify-content: center;
+}
+
+.mag-list__nearest .mag-list__name {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+/* Full-height click targets over each timeline plot (pointer shortcut; tabs remain the a11y path). */
+.timeline__cols {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.timeline__col {
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.kv-2col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-4);
+}
+@media (min-width: 520px) {
+  .kv-2col {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Map: stage wraps the canvas so the selected-point card can float over it (UX-4). */
+.map-page__stage {
+  position: relative;
+  display: grid;
+  min-height: 380px;
+}
+.map-page__stage .map-page__map {
+  grid-area: 1 / 1;
+}
+.map-pick-overlay {
+  position: absolute;
+  left: var(--s-3);
+  right: var(--s-3);
+  bottom: calc(var(--s-3) + 22px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--c-surface) 94%, transparent);
+  border: 1px solid var(--c-line-2);
+  box-shadow: var(--shadow-2, 0 8px 24px rgba(0, 0, 0, 0.4));
+  backdrop-filter: blur(8px);
+}
+.map-pick-overlay > .stack-sm {
+  flex: 1 1 auto;
+}
+@media (min-width: 900px) {
+  .map-pick-overlay {
+    right: auto;
+    max-width: 460px;
+  }
+}
+.map-steps {
+  align-self: flex-start;
+}
+.map-steps button {
+  min-height: 40px;
+  min-width: 56px;
+}
+
+/* Compare: ranked cards on phones, full table from 720 px (UX-6). */
+.compare-cards {
+  list-style: none;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.compare-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.compare-card__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+@media (min-width: 720px) {
+  .compare-cards {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .compare-table-wrap {
+    display: none;
+  }
 }

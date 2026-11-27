@@ -40,9 +40,10 @@
 
 .logo__word {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-weight: 600;
+  font-size: 1.22rem;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.03em;
 }
 
 @media (max-width: 420px) {
@@ -66,9 +67,6 @@
   font-size: var(--fs-sm);
 }
 
-.loc-button:hover {
-  background: var(--c-surface-2);
-}
 
 .loc-button__name {
   overflow: hidden;
@@ -106,10 +104,6 @@
   font-weight: 550;
 }
 
-.top-nav__link:hover {
-  color: var(--c-text);
-  background: var(--c-surface);
-}
 
 .top-nav__link[aria-current='page'] {
   color: var(--c-text);
@@ -301,9 +295,6 @@ main {
   text-align: left;
 }
 
-.loc-row__main:hover {
-  background: var(--c-surface-2);
-}
 
 .loc-row__main svg {
   color: var(--c-text-3);
@@ -324,5 +315,23 @@ main {
   }
   .app-header__actions .btn--icon {
     width: 40px;
+  }
+}
+
+/* Back bar on secondary pages (Settings, Compare, Guide, Privacy). */
+.back-bar {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-4) 0;
+}
+.back-bar .btn {
+  margin-left: calc(-1 * var(--s-2));
+}
+.back-bar + .page {
+  padding-top: var(--s-2);
+}
+@media (min-width: 900px) {
+  .back-bar {
+    padding: var(--s-5) var(--s-8) 0;
   }
 }

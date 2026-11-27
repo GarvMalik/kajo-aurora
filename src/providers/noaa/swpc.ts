@@ -301,7 +301,12 @@ export function parseAlerts(rows: AlertRow[], now: Date, hours = 48): SpaceWeath
   const out: SpaceWeatherAlert[] = [];
   for (const r of rows) {
     if (!r?.message || !r.issue_datetime) continue;
-    const issued = noaaTime(r.issue_datetime);
+    let issued: string;
+    try {
+      issued = noaaTime(r.issue_datetime);
+    } catch {
+      continue; // one malformed alert must not hide the others
+    }
     if (now.getTime() - Date.parse(issued) > hours * 3600_000) continue;
     const line = r.message
       .split(/\r?\n/)

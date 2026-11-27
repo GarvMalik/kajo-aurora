@@ -17,6 +17,14 @@ export function SciencePage() {
           Three separate questions, answered separately and only then combined: Is there aurora activity at your latitude? Can you see the sky? Is it dark
           enough? A strong aurora never overrides an overcast sky.
         </p>
+        <nav className="anchor-pills" aria-label="On this page">
+          <a href="#combine">Combining</a>
+          <a href="#probability">Why no %</a>
+          <a href="#confidence">Confidence</a>
+          <a href="#validation">Validation</a>
+          <a href="#limits">Limitations</a>
+          <a href="#sources">Data sources</a>
+        </nav>
       </div>
 
       <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>

@@ -5,9 +5,11 @@ import { FEATURED_PLACE_IDS, guessTimezone, inSupportedArea, placeById, REGIONS,
 import { CLIENT_COORD_STEP } from '../../../shared/api.ts';
 import { Sheet } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
+import { Link } from '../../lib/router.tsx';
 import { api } from '../../lib/api.ts';
 import { formatCoords } from '../../lib/format.ts';
-import { setActivePlace, toggleFavourite, usePreferences } from '../../state/store.ts';
+import { usePreferences } from '../../state/store.ts';
+import { selectPlace, toggleFavouriteWithFeedback } from '../../lib/actions.ts';
 
 function nearestPlace(lat: number, lon: number): Place | null {
   let best: Place | null = null;
@@ -78,8 +80,8 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
   }, [query]);
   useEffect(() => () => remoteCtl.current?.abort(), []);
 
-  const choose = (p: Place) => {
-    setActivePlace(p);
+  const choose = (p: Place, gps = false) => {
+    selectPlace(p, { gps });
     setQuery('');
     onClose();
   };
@@ -125,7 +127,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
           return;
         }
         setGeoState('idle');
-        choose(devicePlace(latitude, longitude));
+        choose(devicePlace(latitude, longitude), true);
       },
       (err) => setGeoState(err.code === err.PERMISSION_DENIED ? 'denied' : 'error'),
       { enableHighAccuracy: false, maximumAge: 10 * 60_000, timeout: 15_000 },
@@ -151,7 +153,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
         className="btn btn--ghost btn--icon"
         aria-pressed={isFav(p)}
         aria-label={isFav(p) ? `Remove ${p.name} from saved places` : `Save ${p.name}`}
-        onClick={() => toggleFavourite(p)}
+        onClick={() => toggleFavouriteWithFeedback(p)}
       >
         <Icon name="star" fill={isFav(p) ? 'currentColor' : 'none'} style={{ color: isFav(p) ? 'var(--c-amber)' : undefined }} />
       </button>
@@ -161,7 +163,17 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <Sheet open={open} onClose={onClose} title="Choose a location" initialFocus="#loc-search">
       <div className="stack">
-        <div className="field">
+        <form
+          className="field"
+          role="search"
+          onSubmit={(e) => {
+            // Enter: take an exact coordinate or the top offline match, otherwise search online.
+            e.preventDefault();
+            if (coordPlace) choose(coordPlace);
+            else if (local[0]) choose(local[0]);
+            else if (query.trim().length >= 2 && !coords) void searchOnline();
+          }}
+        >
           <label htmlFor="loc-search">Search places in Finland, or enter coordinates anywhere in the Nordic area</label>
           <div className="search-input">
             <Icon name="search" size={18} />
@@ -176,9 +188,9 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
             />
           </div>
           <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-            Searching happens on your device. Online search (below) sends only the text you type.
+            Press Enter to pick the top match. Searching happens on your device; online search sends only the text you type.
           </p>
-        </div>
+        </form>
 
         {query.trim().length >= 2 ? (
           <div className="stack-sm">
@@ -214,8 +226,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
                 {geoState === 'asking' ? 'Waiting for permission…' : 'Use my current location'}
               </button>
               <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                Your browser will ask first. Kajo rounds the position to about 1 km on this device and never stores or shares your exact
-                location. Weather providers only see a point rounded to about 5 km, via our server.
+                Rounded to ~1 km on this device; providers see only ~5 km. <Link to="/privacy" onClick={onClose}>Privacy</Link>
               </p>
               {geoState === 'denied' ? <p role="status" style={{ color: 'var(--c-amber)' }}>Location permission was declined. Search for a place instead.</p> : null}
               {geoState === 'error' ? <p role="status" style={{ color: 'var(--c-amber)' }}>Your position could not be determined. Search for a place instead.</p> : null}
@@ -224,7 +235,14 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
 
             {prefs.favourites.length ? (
               <div className="stack-sm">
-                <span className="eyebrow">Saved places</span>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <span className="eyebrow">Saved places</span>
+                  {prefs.favourites.length > 1 ? (
+                    <Link to="/compare" className="btn btn--ghost btn--sm" onClick={onClose}>
+                      Compare saved places <Icon name="chevronRight" size={14} />
+                    </Link>
+                  ) : null}
+                </div>
                 <ul className="loc-list">{prefs.favourites.map((p) => row(p))}</ul>
               </div>
             ) : null}

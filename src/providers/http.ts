@@ -22,9 +22,18 @@ export class UpstreamError extends Error {
   }
 }
 
+/** An intentional operator configuration state (e.g. a provider switched off). Safe to show. */
+export class ConfigNotice extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigNotice';
+  }
+}
+
 /** A message that is safe to show to clients: never contains URLs or credentials. */
 export function publicErrorMessage(e: unknown): string {
-  if (e instanceof UpstreamError) return e.message;
+  if (e instanceof UpstreamError || e instanceof ConfigNotice) return e.message;
+  if (typeof e === 'string' && e.length < 120 && !/https?:|\?|=/.test(e)) return e;
   return 'Provider unreachable or returned invalid data.';
 }
 
@@ -130,7 +139,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<{
  */
 export async function fetchJsonArrayHead<T = unknown>(url: string, maxBytes: number, opts: FetchOptions = {}): Promise<T[]> {
   const res = await fetchWithRetry(url, opts);
-  if (!res.body) return JSON.parse(await readText(res, url)) as T[];
+  if (!res.body) return parseJsonArray<T>(await readText(res, url), url);
   const timer = TIMERS.get(res);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -159,7 +168,21 @@ export async function fetchJsonArrayHead<T = unknown>(url: string, maxBytes: num
     off += c.byteLength;
   }
   const text = new TextDecoder().decode(buf);
-  return parseArrayHead<T>(text, done);
+  try {
+    return parseArrayHead<T>(text, done);
+  } catch {
+    throw new UpstreamError('Invalid JSON array', res.status, url);
+  }
+}
+
+function parseJsonArray<T>(text: string, url: string): T[] {
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (!Array.isArray(v)) throw new Error('not an array');
+    return v as T[];
+  } catch {
+    throw new UpstreamError('Invalid JSON array', null, url);
+  }
 }
 
 /** Parse a possibly-truncated JSON array of objects, keeping only complete elements. */

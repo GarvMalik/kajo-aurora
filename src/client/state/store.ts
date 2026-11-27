@@ -109,11 +109,18 @@ export function setActivePlace(p: Place): void {
   }));
 }
 
-export function toggleFavourite(p: Place): void {
-  preferences.set((s) => ({
-    ...s,
-    favourites: s.favourites.some((x) => x.id === p.id) ? s.favourites.filter((x) => x.id !== p.id) : [...s.favourites, p].slice(0, 12),
-  }));
+export const MAX_FAVOURITES = 12;
+export type FavouriteResult = 'added' | 'removed' | 'limit';
+
+export function toggleFavourite(p: Place): FavouriteResult {
+  const s = preferences.get();
+  if (s.favourites.some((x) => x.id === p.id)) {
+    preferences.set({ favourites: s.favourites.filter((x) => x.id !== p.id) });
+    return 'removed';
+  }
+  if (s.favourites.length >= MAX_FAVOURITES) return 'limit';
+  preferences.set({ favourites: [...s.favourites, p] });
+  return 'added';
 }
 
 /* ------------------------------------------------------------------ sightings */

@@ -52,9 +52,6 @@ a {
   text-underline-offset: 3px;
 }
 
-a:hover {
-  color: var(--c-text);
-}
 
 button,
 input,
@@ -178,10 +175,10 @@ svg {
 
 .page-title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   font-size: var(--fs-3xl);
   line-height: var(--lh-tight);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.03em;
 }
 
 .page-intro {

@@ -16,7 +16,7 @@ import { fetchMagnetometers, fetchNearestObservation } from '../providers/fmi/fm
 import { fetchLocationforecast } from '../providers/metno/locationforecast.ts';
 import { fetchGrid, fetchPointForecast, geocode, GRID_MODELS, OM_MODELS } from '../providers/openmeteo/openmeteo.ts';
 import { cached } from './cache.ts';
-import { redact } from '../providers/http.ts';
+import { ConfigNotice, redact } from '../providers/http.ts';
 import { errorJson, flag, json, parseCoord, unavailable, withCacheStatus, type Env } from './support.ts';
 
 export const APP_VERSION = '1.0.0';
@@ -92,8 +92,8 @@ export async function weatherRoute(url: URL, env: Env, ctx: ExecutionContext): P
   const ua = metUserAgent(env, url);
 
   const tasks = await Promise.allSettled([
-    ua ? cached(`wx:metno:${key}`, 1800, 6 * 3600, () => fetchLocationforecast(p, ua), ctx) : Promise.reject(new Error('MET_USER_AGENT not configured')),
-    useOm ? cached(`wx:om:${key}`, 1800, 6 * 3600, () => fetchPointForecast(p, { apiKey: env.OPEN_METEO_API_KEY }), ctx) : Promise.reject(new Error('Open-Meteo disabled by configuration')),
+    ua ? cached(`wx:metno:${key}`, 1800, 6 * 3600, () => fetchLocationforecast(p, ua), ctx) : Promise.reject(new ConfigNotice('MET Norway is not configured on this deployment.')),
+    useOm ? cached(`wx:om:${key}`, 1800, 6 * 3600, () => fetchPointForecast(p, { apiKey: env.OPEN_METEO_API_KEY }), ctx) : Promise.reject(new ConfigNotice('Open-Meteo is disabled by configuration.')),
     regionFor(p)?.id === 'fi' ? cached(`wx:fmi-obs:${key}`, 600, 3600, () => fetchNearestObservation(p, now), ctx) : Promise.resolve(null),
   ]);
 
@@ -139,7 +139,7 @@ export async function cloudGridRoute(url: URL, env: Env, ctx: ExecutionContext):
   const region = regionId === 'fi' ? FINLAND : null;
   if (!region) return errorJson(404, 'Unknown region.');
   if (!flag(env.OPEN_METEO_ENABLED, true)) {
-    const status = unavailable('om-grid', 'Regional cloud grid', 'Open-Meteo', 'Open-Meteo disabled by configuration');
+    const status = unavailable('om-grid', 'Regional cloud grid', 'Open-Meteo', new ConfigNotice('Open-Meteo is disabled by configuration.'));
     return json({ generatedAt: new Date().toISOString(), regionId, grid: null, status } satisfies CloudGridResponse);
   }
   try {

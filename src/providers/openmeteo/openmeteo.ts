@@ -138,7 +138,6 @@ export const GRID_MODELS = ['metno_seamless', 'ecmwf_ifs025'] as const;
 export interface GridPointSeries {
   time: string[];
   cloudTotal: Record<string, (number | null)[]>;
-  cloudHigh: Record<string, (number | null)[]>;
   windGust: (number | null)[] | null;
   snowfall: (number | null)[] | null;
 }
@@ -171,16 +170,12 @@ function gridSeries(j: Record<string, unknown>): GridPointSeries {
   if (!rawTime.every((t) => typeof t === 'number' && Number.isFinite(t))) throw new UpstreamError('Open-Meteo grid: invalid time axis', null, 'open-meteo');
   const time = (rawTime as number[]).map((s) => new Date(s * 1000).toISOString());
   const cloudTotal: Record<string, (number | null)[]> = {};
-  const cloudHigh: Record<string, (number | null)[]> = {};
   for (const m of GRID_MODELS) {
     cloudTotal[m] = col(h, 'cloud_cover', m) ?? time.map(() => null);
-    // MET Nordic has no native layers (Open-Meteo back-fills from ECMWF) — ignore for that model.
-    cloudHigh[m] = m === 'metno_seamless' ? time.map(() => null) : (col(h, 'cloud_cover_high', m) ?? time.map(() => null));
   }
   return {
     time,
     cloudTotal,
-    cloudHigh,
     windGust: col(h, 'wind_gusts_10m', GRID_MODELS[0]) ?? col(h, 'wind_gusts_10m', GRID_MODELS[1]),
     snowfall: col(h, 'snowfall', GRID_MODELS[0]) ?? col(h, 'snowfall', GRID_MODELS[1]),
   };

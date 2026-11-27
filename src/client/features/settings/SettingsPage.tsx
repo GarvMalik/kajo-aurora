@@ -4,9 +4,11 @@ import { Card, Notice, Pill, Section } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
 import { formatCoords } from '../../lib/format.ts';
+import { selectPlace, setNightVision, toggleFavouriteWithFeedback } from '../../lib/actions.ts';
+import { toast } from '../../state/toast.ts';
 import { formatDay, formatDayHM } from '../../../engine/time.ts';
 import { SightingSheet } from '../reports/SightingSheet.tsx';
-import { clearAllLocalData, history, preferences, setActivePlace, sightings, toggleFavourite, usePreferences, useSightings, type NotificationTrigger } from '../../state/store.ts';
+import { clearAllLocalData, history, preferences, sightings, usePreferences, useSightings, type NotificationTrigger } from '../../state/store.ts';
 import { showNotification } from './notifications.ts';
 
 const TRIGGERS: { key: NotificationTrigger; label: string; hint: string }[] = [
@@ -27,6 +29,15 @@ export function SettingsPage() {
   // Notifications only count as on when the browser still grants permission.
   const notifActive = prefs.notifications.enabled && permission === 'granted';
   const quietPartial = !!prefs.notifications.quietStart !== !!prefs.notifications.quietEnd;
+  const [customQuiet, setCustomQuiet] = useState(false);
+  const { quietStart, quietEnd } = prefs.notifications;
+  const quietMode: 'none' | 'night' | 'custom' =
+    customQuiet || (quietStart || quietEnd ? !(quietStart === '02:00' && quietEnd === '08:00') : false) ? 'custom' : quietStart === '02:00' && quietEnd === '08:00' ? 'night' : 'none';
+  const setQuiet = (start: string | null, end: string | null, message: string) => {
+    setCustomQuiet(false);
+    preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: start, quietEnd: end } }));
+    toast.show({ message });
+  };
 
   // Permission can be revoked in browser settings while the page is open.
   useEffect(() => {
@@ -38,12 +49,45 @@ export function SettingsPage() {
   const enableNotifications = async (on: boolean) => {
     if (!on) {
       preferences.set((s) => ({ ...s, notifications: { ...s.notifications, enabled: false } }));
+      toast.show({ message: 'Notifications turned off' });
       return;
     }
     if (!('Notification' in window)) return;
     const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     setPermission(p);
     preferences.set((s) => ({ ...s, notifications: { ...s.notifications, enabled: p === 'granted' } }));
+    if (p === 'granted') toast.show({ message: 'Notifications turned on', tone: 'positive' });
+    else if (p === 'denied') toast.show({ message: 'Notifications are blocked in your browser settings.', tone: 'warning' });
+    else toast.show({ message: 'Permission was not granted — notifications stay off.', tone: 'warning' });
+  };
+
+  const sendTest = async () => {
+    const ok = await showNotification('Kajo test notification', 'Notifications are working.');
+    toast.show(
+      ok
+        ? { message: 'Test notification sent — check Focus / Do Not Disturb if you don’t see it.', durationMs: 4000 }
+        : { message: 'Could not display a notification.', tone: 'warning' },
+    );
+  };
+
+  const deleteSighting = (id: string) => {
+    const before = sightings.get().items;
+    const index = before.findIndex((i) => i.id === id);
+    const removed = before[index];
+    if (!removed) return;
+    sightings.set((x) => ({ items: x.items.filter((i) => i.id !== id) }));
+    toast.show({
+      message: 'Sighting deleted',
+      action: {
+        label: 'Undo',
+        onClick: () =>
+          sightings.set((x) => {
+            const items = [...x.items];
+            items.splice(Math.min(index, items.length), 0, removed);
+            return { items };
+          }),
+      },
+    });
   };
 
   const exportData = () => {
@@ -59,6 +103,7 @@ export function SettingsPage() {
     a.remove();
     // Safari needs the URL to stay valid briefly after the click.
     window.setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    toast.show({ message: 'Your data was exported as kajo-my-data.json', tone: 'positive' });
   };
 
   return (
@@ -78,11 +123,11 @@ export function SettingsPage() {
             <ul className="loc-list" style={{ marginTop: 'var(--s-4)' }}>
               {prefs.favourites.map((p) => (
                 <li key={p.id} className="loc-row">
-                  <button type="button" className="loc-row__main" onClick={() => setActivePlace(p)}>
+                  <button type="button" className="loc-row__main" onClick={() => selectPlace(p)}>
                     <Icon name="star" size={16} fill="currentColor" style={{ color: 'var(--c-amber)' }} />
                     <span>{p.name}</span>
                   </button>
-                  <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavourite(p)} aria-label={`Remove ${p.name}`}>
+                  <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavouriteWithFeedback(p)} aria-label={`Remove ${p.name}`}>
                     <Icon name="trash" size={18} />
                   </button>
                 </li>
@@ -103,7 +148,7 @@ export function SettingsPage() {
               <span>Night-vision mode</span>
               <span className="switch__hint">Turns the whole app deep red to preserve your dark-adapted eyes outdoors.</span>
             </span>
-            <input type="checkbox" checked={prefs.nightVision} onChange={(e) => preferences.set({ nightVision: e.target.checked })} />
+            <input type="checkbox" checked={prefs.nightVision} onChange={(e) => setNightVision(e.target.checked)} />
           </label>
           <div className="field" style={{ paddingTop: 'var(--s-3)' }}>
             <label htmlFor="radius">Cloud-gap search radius: {prefs.cloudGapRadiusKm} km</label>
@@ -126,52 +171,61 @@ export function SettingsPage() {
                 </span>
                 <input type="checkbox" checked={notifActive} disabled={permission === 'denied'} onChange={(e) => void enableNotifications(e.target.checked)} />
               </label>
-              {TRIGGERS.map((t) => (
-                <label key={t.key} className="switch">
-                  <span className="switch__text">
-                    <span>{t.label}</span>
-                    <span className="switch__hint">{t.hint}</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    disabled={!notifActive}
-                    checked={prefs.notifications.triggers[t.key]}
-                    onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, triggers: { ...s.notifications.triggers, [t.key]: e.target.checked } } }))}
-                  />
-                </label>
-              ))}
-              <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
-                <div className="field">
-                  <label htmlFor="quiet-start">Quiet hours from</label>
-                  <input id="quiet-start" className="input" type="time" value={prefs.notifications.quietStart ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: e.target.value || null } }))} />
-                </div>
-                <div className="field">
-                  <label htmlFor="quiet-end">until</label>
-                  <input id="quiet-end" className="input" type="time" value={prefs.notifications.quietEnd ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietEnd: e.target.value || null } }))} />
-                </div>
-              </div>
-              {quietPartial ? (
-                <p role="status" style={{ color: 'var(--c-amber)', fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
-                  Set both a start and an end time — quiet hours are not active yet.
-                </p>
+              {notifActive ? (
+                <>
+                  {TRIGGERS.map((t) => (
+                    <label key={t.key} className="switch">
+                      <span className="switch__text">
+                        <span>{t.label}</span>
+                        <span className="switch__hint">{t.hint}</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={prefs.notifications.triggers[t.key]}
+                        onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, triggers: { ...s.notifications.triggers, [t.key]: e.target.checked } } }))}
+                      />
+                    </label>
+                  ))}
+                  <div className="field" style={{ marginTop: 'var(--s-4)' }}>
+                    <span className="label" id="quiet-label">Quiet hours</span>
+                    <div className="segmented" role="group" aria-labelledby="quiet-label">
+                      <button type="button" aria-pressed={quietMode === 'none'} onClick={() => setQuiet(null, null, 'Quiet hours off')}>
+                        None
+                      </button>
+                      <button type="button" aria-pressed={quietMode === 'night'} onClick={() => setQuiet('02:00', '08:00', 'Quiet 02:00–08:00')}>
+                        02:00–08:00
+                      </button>
+                      <button type="button" aria-pressed={quietMode === 'custom'} onClick={() => setCustomQuiet(true)}>
+                        Custom
+                      </button>
+                    </div>
+                  </div>
+                  {quietMode === 'custom' ? (
+                    <div className="grid-2" style={{ marginTop: 'var(--s-3)' }}>
+                      <div className="field">
+                        <label htmlFor="quiet-start">Quiet hours from</label>
+                        <input id="quiet-start" className="input" type="time" value={prefs.notifications.quietStart ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: e.target.value || null } }))} />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="quiet-end">until</label>
+                        <input id="quiet-end" className="input" type="time" value={prefs.notifications.quietEnd ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietEnd: e.target.value || null } }))} />
+                      </div>
+                    </div>
+                  ) : null}
+                  {quietPartial ? (
+                    <p role="status" style={{ color: 'var(--c-amber)', fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
+                      Set both a start and an end time — quiet hours are not active yet.
+                    </p>
+                  ) : null}
+                  <div className="row wrap" style={{ marginTop: 'var(--s-4)' }}>
+                    <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>At most {prefs.notifications.maxPerNight} per night, each type at most every 2 h.</span>
+                    <span className="spacer" />
+                    <button type="button" className="btn btn--sm" onClick={() => void sendTest()}>
+                      Send test
+                    </button>
+                  </div>
+                </>
               ) : null}
-              {prefs.notifications.quietStart || prefs.notifications.quietEnd ? (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  style={{ marginTop: 'var(--s-2)' }}
-                  onClick={() => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: null, quietEnd: null } }))}
-                >
-                  Clear quiet hours
-                </button>
-              ) : null}
-              <div className="row wrap" style={{ marginTop: 'var(--s-4)' }}>
-                <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>At most {prefs.notifications.maxPerNight} per night, each type at most every 2 h.</span>
-                <span className="spacer" />
-                <button type="button" className="btn btn--sm" disabled={!notifActive} onClick={() => void showNotification('Kajo test notification', 'Notifications are working.')}>
-                  Send test
-                </button>
-              </div>
               <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
                 Kajo cannot alert you when it is completely closed: that would need server push and storing a subscription for your location. It is on the roadmap as an opt-in feature.
               </p>
@@ -212,7 +266,7 @@ export function SettingsPage() {
                     <td>{s.placeName ?? '—'}</td>
                     <td>{s.shared ? <Pill tone="info">shared</Pill> : 'private'}</td>
                     <td>
-                      <button type="button" className="btn btn--ghost btn--icon" aria-label="Delete sighting" onClick={() => sightings.set((x) => ({ items: x.items.filter((i) => i.id !== s.id) }))}>
+                      <button type="button" className="btn btn--ghost btn--icon" aria-label="Delete sighting" onClick={() => deleteSighting(s.id)}>
                         <Icon name="trash" size={16} />
                       </button>
                     </td>
@@ -245,7 +299,17 @@ export function SettingsPage() {
             {confirmClear ? (
               <>
                 <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>Delete all saved places, settings, sightings and history from this browser?</span>
-                <button type="button" className="btn btn--sm" onClick={() => { clearAllLocalData(); setConfirmClear(false); }}>Yes, delete</button>
+                <button
+                  type="button"
+                  className="btn btn--sm btn--danger"
+                  onClick={() => {
+                    clearAllLocalData();
+                    setConfirmClear(false);
+                    toast.show({ message: 'All local data deleted from this browser' });
+                  }}
+                >
+                  Yes, delete
+                </button>
                 <button type="button" className="btn btn--sm btn--ghost" onClick={() => setConfirmClear(false)}>Cancel</button>
               </>
             ) : (

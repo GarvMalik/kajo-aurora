@@ -7,7 +7,8 @@ import type { OvationGrid } from '../../../engine/types.ts';
 import { effectiveCloud } from '../../../engine/weather/sky.ts';
 import { formatHM } from '../../../engine/time.ts';
 import { useCloudGrid, useOvation, useReports } from '../../hooks/useData.ts';
-import { usePreferences, setActivePlace } from '../../state/store.ts';
+import { usePreferences } from '../../state/store.ts';
+import { selectPlace } from '../../lib/actions.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { Notice } from '../../components/ui.tsx';
 import { coordinatePlace } from '../location/LocationSheet.tsx';
@@ -171,6 +172,19 @@ export default function MapPage() {
         filter: ['==', ['geometry-type'], 'Point'],
         paint: { 'circle-radius': 9, 'circle-color': pal.gapFill, 'circle-stroke-color': pal.gap, 'circle-stroke-width': 2 },
       });
+      map.addSource('picked', { type: 'geojson', data: empty });
+      map.addLayer({
+        id: 'picked-ring',
+        type: 'circle',
+        source: 'picked',
+        paint: { 'circle-radius': 14, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': pal.active, 'circle-stroke-width': 2, 'circle-stroke-opacity': 0.9 },
+      });
+      map.addLayer({
+        id: 'picked-dot',
+        type: 'circle',
+        source: 'picked',
+        paint: { 'circle-radius': 4, 'circle-color': pal.active, 'circle-stroke-color': pal.halo, 'circle-stroke-width': 1.5 },
+      });
       map.addSource('places', { type: 'geojson', data: empty });
       map.addLayer({
         id: 'places',
@@ -279,6 +293,14 @@ export default function MapPage() {
     });
   }, [ready, place, prefs.favourites, gap.result, reports.data, layers.reports]);
 
+  // Visible marker at the tapped point, so a tap always gives feedback on the map itself.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const src = map.getSource('picked') as GeoJSONSource | undefined;
+    src?.setData({ type: 'FeatureCollection', features: picked ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [picked.lon, picked.lat] }, properties: {} }] : [] });
+  }, [picked, ready]);
+
   // Fly to the active place.
   useEffect(() => {
     const map = mapRef.current;
@@ -293,7 +315,34 @@ export default function MapPage() {
   return (
     <div className="map-page">
       <h1 className="visually-hidden">Aurora and cloud map</h1>
-      <div className="map-page__map" ref={container} role="application" aria-label="Map of aurora activity and cloud cover. Click to inspect a location." />
+      <div className="map-page__stage">
+        <div className="map-page__map" ref={container} role="application" aria-label="Map of aurora activity and cloud cover. Click to inspect a location." />
+        {picked ? (
+          <div className="map-pick-overlay" role="region" aria-label="Selected point" aria-live="polite">
+            <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
+              <span className="eyebrow">Selected point</span>
+              <span className="tabular">{formatCoords(picked.lat, picked.lon)}</span>
+            </div>
+            {inSupportedArea(picked) ? (
+              <button
+                type="button"
+                className="btn btn--sm btn--primary"
+                onClick={() => {
+                  selectPlace(coordinatePlace(picked.lat, picked.lon));
+                  setPicked(null);
+                }}
+              >
+                <Icon name="pin" size={14} /> Show forecast here
+              </button>
+            ) : (
+              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>Outside the supported area</span>
+            )}
+            <button type="button" className="btn btn--ghost btn--icon" aria-label="Clear selected point" onClick={() => setPicked(null)}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       <div className="map-panel">
         <div className="map-panel__section">
@@ -307,7 +356,7 @@ export default function MapPage() {
                   onChange={(e) => setLayers((s) => ({ ...s, [l]: e.target.checked }))}
                   disabled={l === 'reports' && !reportsEnabled}
                 />
-                <span>{l === 'aurora' ? 'Aurora (NOAA OVATION)' : l === 'clouds' ? 'Cloud cover' : 'Sighting reports'}</span>
+                <span>{l === 'aurora' ? 'Aurora oval (now)' : l === 'clouds' ? 'Cloud cover' : 'Sighting reports'}</span>
               </label>
             ))}
           </div>
@@ -319,17 +368,28 @@ export default function MapPage() {
               Clouds at {formatHM(hours[Math.min(hourIdx, hours.length - 1)]!, place.timezone)}
             </label>
             <input id="map-hour" type="range" min={0} max={hours.length - 1} value={Math.min(hourIdx, hours.length - 1)} onChange={(e) => setHourIdx(Number(e.target.value))} />
+            <div className="segmented map-steps" role="group" aria-label="Step the cloud hour">
+              <button type="button" disabled={hourIdx <= 0} onClick={() => setHourIdx((i) => Math.max(0, Math.min(i, hours.length - 1) - 1))}>
+                −1 h
+              </button>
+              <button type="button" aria-pressed={hourIdx === 0} onClick={() => setHourIdx(0)}>
+                Now
+              </button>
+              <button type="button" disabled={hourIdx >= hours.length - 1} onClick={() => setHourIdx((i) => Math.min(hours.length - 1, i + 1))}>
+                +1 h
+              </button>
+            </div>
           </div>
         ) : null}
 
         <div className="map-panel__section">
           <div className="map-legend">
             <span className="map-legend__ramp map-legend__ramp--aurora" />
-            <span className="subtle">Aurora intensity (model) · low → high</span>
+            <span className="subtle">Aurora oval · faint → strong</span>
           </div>
           <div className="map-legend">
             <span className="map-legend__ramp map-legend__ramp--cloud" />
-            <span className="subtle">Effective cloud · 0 → 100 %</span>
+            <span className="subtle">Cloud cover · clear → overcast</span>
           </div>
           <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>
             {ovation
@@ -344,23 +404,7 @@ export default function MapPage() {
         {(grid.data && !gridData) || (grid.isError && !gridData) ? <Notice tone="warning">Regional cloud data are unavailable. No cloud layer is shown.</Notice> : null}
         {!reportsEnabled && reports.data ? <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Community reports are not enabled on this deployment.</p> : null}
 
-        {picked ? (
-          <div className="map-panel__section map-pick">
-            <span className="eyebrow">Selected point</span>
-            <span className="tabular">
-              {formatCoords(picked.lat, picked.lon)}
-            </span>
-            {inSupportedArea(picked) ? (
-              <button type="button" className="btn btn--sm" onClick={() => { setActivePlace(coordinatePlace(picked.lat, picked.lon)); setPicked(null); }}>
-                <Icon name="pin" size={14} /> Show forecast here
-              </button>
-            ) : (
-              <span className="subtle">Outside the supported area.</span>
-            )}
-          </div>
-        ) : (
-          <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Tap the map to inspect a location.</p>
-        )}
+        {picked ? null : <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Tap the map to inspect a location.</p>}
 
         <CloudGapCard />
       </div>

@@ -21,7 +21,7 @@ test.describe('Tonight', () => {
   test('shows the three dimensions separately', async ({ page }) => {
     await setup(page);
     await page.goto('/');
-    const dims = page.getByRole('list', { name: /three dimensions/i });
+    const dims = page.getByRole('group', { name: /three dimensions/i });
     await expect(dims.getByText('Aurora activity')).toBeVisible();
     await expect(dims.getByText('Sky visibility')).toBeVisible();
     await expect(dims.getByText('Darkness')).toBeVisible();
@@ -31,13 +31,15 @@ test.describe('Tonight', () => {
     await setup(page);
     await page.goto('/');
     await expect(page.locator('section.hero')).not.toContainText(/chance of visibility/i);
-    await expect(page.locator('section.hero')).toContainText(/historical accuracy is not yet established/i);
+    await expect(page.locator('section.hero')).toContainText(/Outlook scale, not a percentage/i);
   });
 
   test('explains why and lists data sources with freshness', async ({ page }) => {
     await setup(page);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Why this forecast?' })).toBeVisible();
+    // Provenance is collapsed behind a one-line summary (auto-opens only when data are stale or missing).
+    await page.locator('summary').filter({ hasText: 'Data behind this forecast' }).click();
     const sources = page.getByRole('list', { name: /Data sources and freshness/i });
     await expect(sources).toContainText('NOAA OVATION');
     await expect(sources).toContainText('MET Norway');
@@ -159,6 +161,6 @@ test.describe('Map', () => {
     // The map chunk (MapLibre) is lazy-loaded; allow time for the dev server's first compile.
     await expect(page.getByRole('application', { name: /Map of aurora activity/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/OVATION forecast for/)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByLabel(/Aurora \(NOAA OVATION\)/)).toBeChecked();
+    await expect(page.getByLabel('Aurora oval (now)')).toBeChecked();
   });
 });

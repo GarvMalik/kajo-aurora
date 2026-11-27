@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import { useId, type SVGProps } from 'react';
 
 /**
  * Kajo icon set — 24×24 grid, 1.6 px round strokes, drawn for clarity at 16–24 px.
@@ -45,6 +45,7 @@ const PATHS: Record<string, string> = {
   sparkle: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5 18 18 M6 18l2.5-2.5 M15.5 8.5 18 6',
   scope: 'M3 18h18 M6 18l3-9 3 5 3-8 3 12',
   download: 'M12 4v11 m-5-5 5 5 5-5 M4.5 19.5h15',
+  nightVision: 'M2.5 10.5A2.5 2.5 0 0 1 5 8h14a2.5 2.5 0 0 1 2.5 2.5v3A2.5 2.5 0 0 1 19 16h-3.2l-2-2.2h-3.6l-2 2.2H5a2.5 2.5 0 0 1-2.5-2.5v-3Z M7.5 13.4a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8Z M16.5 13.4a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8Z M12 4.5v1.5',
 };
 
 export type IconName = keyof typeof PATHS;
@@ -79,21 +80,55 @@ export function Icon({
   );
 }
 
-/** Kajo logo mark: an auroral arc over a horizon, with an observer point. */
-export function LogoMark({ size = 28 }: { size?: number }) {
+/**
+ * Kajo logo mark — "luminous auroral curtain over a northern horizon, with Polaris".
+ * A glass-like night squircle, a soft horizon glow (kajo), an auroral curtain with a crisp
+ * bright lower edge (as real aurora has), a curved horizon and a four-point North Star.
+ * Colours are CSS tokens only, so the mark turns red in night-vision mode automatically.
+ */
+export function LogoMark({ size = 30 }: { size?: number }) {
+  const uid = useId().replace(/:/g, '');
+  const id = (n: string) => `${uid}-${n}`;
   return (
-    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="logo__mark">
       <defs>
-        <linearGradient id="kajo-arc" x1="0" x2="1" y1="1" y2="0">
-          <stop offset="0" stopColor="var(--c-ice)" />
-          <stop offset="1" stopColor="var(--c-aurora)" />
+        <clipPath id={id('clip')}>
+          <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" />
+        </clipPath>
+        <linearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--c-bg)" />
+          <stop offset="1" stopColor="var(--c-surface-2)" />
+        </linearGradient>
+        <radialGradient id={id('glow')} cx="0.46" cy="0.72" r="0.62">
+          <stop offset="0" stopColor="var(--c-aurora)" stopOpacity="0.32" />
+          <stop offset="0.55" stopColor="var(--c-ice)" stopOpacity="0.1" />
+          <stop offset="1" stopColor="var(--c-bg)" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={id('veil')} x1="0.2" y1="0.85" x2="0.65" y2="0.08">
+          <stop offset="0" stopColor="var(--c-aurora)" stopOpacity="0.88" />
+          <stop offset="0.45" stopColor="var(--c-ice)" stopOpacity="0.42" />
+          <stop offset="1" stopColor="var(--c-ice)" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id={id('arc')} x1="0.08" y1="0.8" x2="0.92" y2="0.35">
+          <stop offset="0" stopColor="var(--c-ice)" stopOpacity="0.35" />
+          <stop offset="0.42" stopColor="var(--c-aurora)" stopOpacity="1" />
+          <stop offset="0.82" stopColor="var(--c-ice)" stopOpacity="0.95" />
+          <stop offset="1" stopColor="var(--c-ice)" stopOpacity="0.25" />
         </linearGradient>
       </defs>
-      <rect x="0.5" y="0.5" width="31" height="31" rx="9" fill="var(--c-surface-2)" stroke="var(--c-line-2)" />
-      <path d="M6 20.5C8.5 12 13 8 21.5 8.2" fill="none" stroke="url(#kajo-arc)" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M9.5 21c2-5.5 5.3-8.4 11-8.6" fill="none" stroke="url(#kajo-arc)" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
-      <path d="M5 24.5h22" stroke="var(--c-text-3)" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="24" cy="21.6" r="1.6" fill="var(--c-text)" />
+      <g clipPath={`url(#${id('clip')})`}>
+        <rect width="32" height="32" fill={`url(#${id('sky')})`} />
+        <rect width="32" height="32" fill={`url(#${id('glow')})`} />
+        <path
+          d="M3.5 22.5 C7.5 14.2, 12.5 10.5, 19.2 12.6 C23.2 13.8, 26.2 12.5, 29 9.2 L29 4.5 C25 8.2, 21.5 8.8, 17.4 7.4 C11 5.2, 6.2 9.8, 3.5 17.2 Z"
+          fill={`url(#${id('veil')})`}
+        />
+        <path d="M3.8 22.3 C7.8 14.3, 12.6 10.7, 19.2 12.7 C23.1 13.9, 26 12.6, 28.6 9.5" fill="none" stroke={`url(#${id('arc')})`} strokeWidth="1.9" strokeLinecap="round" />
+        <path d="M0 25.2 Q16 22.4 32 25.2 L32 32 L0 32 Z" fill="var(--c-bg)" />
+        <path d="M0 25.2 Q16 22.4 32 25.2" fill="none" stroke="var(--c-line-2)" strokeWidth="1" />
+        <path d="M23 5.4 L23.65 7.35 L25.6 8 L23.65 8.65 L23 10.6 L22.35 8.65 L20.4 8 L22.35 7.35 Z" fill="var(--c-text)" />
+      </g>
+      <rect x="0.5" y="0.5" width="31" height="31" rx="8.5" fill="none" stroke="var(--c-line-2)" className="logo__frame" />
     </svg>
   );
 }

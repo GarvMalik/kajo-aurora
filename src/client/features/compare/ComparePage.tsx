@@ -11,9 +11,28 @@ import { Card, CategoryMeter, ConfidenceBadge, Section } from '../../components/
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
 import { ago, pct, temp } from '../../lib/format.ts';
-import { setActivePlace, toggleFavourite, usePreferences } from '../../state/store.ts';
+import { usePreferences } from '../../state/store.ts';
+import { selectPlace, toggleFavouriteWithFeedback } from '../../lib/actions.ts';
 
 const DEFAULT_COMPARE = ['fi-tampere', 'fi-rovaniemi', 'fi-inari'];
+
+const REC_RANK: Record<string, number> = { 'go-out': 6, improving: 5, 'keep-watching': 4, 'low-chance': 3, 'not-favourable': 2, 'too-bright': 1, 'no-data': 0 };
+const CAT_RANK: Record<string, number> = { 'highly-promising': 5, promising: 4, moderate: 3, low: 2, 'very-low': 1, unknown: 0 };
+const CONF_RANK: Record<string, number> = { high: 3, medium: 2, low: 1, insufficient: 0 };
+
+/** Best-first ordering: recommendation, then outlook category, then confidence, then less cloud. */
+function outlookScore(o: NightOutlook | null): number[] {
+  if (!o) return [-1, -1, -1, -101];
+  const cat = o.probability.kind === 'category' ? o.probability.category : 'unknown';
+  const peak = o.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : o.current;
+  return [REC_RANK[o.recommendation] ?? 0, CAT_RANK[cat] ?? 0, CONF_RANK[o.confidence] ?? 0, -(peak?.sky.effectiveCloud ?? 100)];
+}
+function byBest(a: { outlook: NightOutlook | null }, b: { outlook: NightOutlook | null }): number {
+  const sa = outlookScore(a.outlook);
+  const sb = outlookScore(b.outlook);
+  for (let i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) return sb[i]! - sa[i]!;
+  return 0;
+}
 
 function useComparePlaces(limit: number): Place[] {
   const { place } = useApp();
@@ -64,7 +83,7 @@ export function ComparePreview() {
     <Section title="Compare places" id="compare-preview" action={<Link to="/compare" className="btn btn--sm">Full comparison</Link>}>
       <div className="compare-strip">
         {rows.map((r) => (
-          <button key={r.place.id} type="button" className={`compare-tile ${r.place.id === place.id ? 'is-active' : ''}`} onClick={() => setActivePlace(r.place)} aria-label={`Show ${r.place.name}`}>
+          <button key={r.place.id} type="button" className={`compare-tile ${r.place.id === place.id ? 'is-active' : ''}`} onClick={() => selectPlace(r.place, { scrollTop: true })} aria-label={`Show ${r.place.name}`}>
             <span className="compare-tile__name">{r.place.name}</span>
             {r.outlook ? (
               <>
@@ -89,9 +108,12 @@ export function ComparePreview() {
 export function ComparePage() {
   const { now, place } = useApp();
   const [limit] = useState(13); // current place + up to 12 saved places
+  const [order, setOrder] = useState<'best' | 'mine'>('best');
   const places = useComparePlaces(limit);
-  const rows = useCompareOutlooks(places);
+  const unsorted = useCompareOutlooks(places);
+  const rows = useMemo(() => (order === 'best' ? [...unsorted].sort(byBest) : unsorted), [unsorted, order]);
   const prefs = usePreferences();
+  const open = (p: Place) => selectPlace(p, { openTonight: true });
 
   return (
     <div className="page">
@@ -102,7 +124,55 @@ export function ComparePage() {
           Your current location and {prefs.favourites.length ? 'saved places' : 'three example places (save your own with the star in the location picker)'}, side by side.
         </p>
       </div>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Comparison table" style={{ marginTop: 'var(--s-6)' }}>
+      <div className="row wrap" style={{ marginTop: 'var(--s-5)' }}>
+        <div className="segmented" role="group" aria-label="Sort places">
+          <button type="button" aria-pressed={order === 'best'} onClick={() => setOrder('best')}>
+            Best tonight
+          </button>
+          <button type="button" aria-pressed={order === 'mine'} onClick={() => setOrder('mine')}>
+            My order
+          </button>
+        </div>
+      </div>
+
+      <ol className="compare-cards" aria-label="Places, ranked">
+        {rows.map(({ place: p, outlook: o, weather, failed }, rank) => {
+          const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
+          const c = peak ? comfortAt(weather, new Date(peak.time), now) : null;
+          const saved = prefs.favourites.some((f) => f.id === p.id);
+          return (
+            <li key={p.id} className="compare-card" aria-current={p.id === place.id ? 'true' : undefined}>
+              <button type="button" className="compare-tile compare-card__main" onClick={() => open(p)} aria-label={`Open tonight’s outlook for ${p.name}`}>
+                <span className="row" style={{ justifyContent: 'space-between', gap: 'var(--s-2)' }}>
+                  <span className="compare-tile__name">
+                    {order === 'best' && o ? <span className="subtle tabular">{rank + 1}. </span> : null}
+                    {p.name}
+                    {p.id === place.id ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}> · current</span> : null}
+                  </span>
+                  {o ? <span className="compare-tile__rec" data-rec={o.recommendation}>{RECOMMENDATION_LABEL[o.recommendation]}</span> : null}
+                </span>
+                {o ? (
+                  <>
+                    <CategoryMeter category={o.probability.kind === 'category' ? o.probability.category : 'unknown'} label={false} />
+                    <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+                      {o.dimensions.activity.label} · {pct(peak?.sky.effectiveCloud)} cloud
+                      {o.bestWindow ? ` · best ${formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone)}` : ''}
+                      {c ? ` · ${temp(c.temperature)}` : ''}
+                    </span>
+                  </>
+                ) : (
+                  <span className="subtle">{failed ? 'Unavailable' : 'Loading…'}</span>
+                )}
+              </button>
+              <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavouriteWithFeedback(p)} aria-pressed={saved} aria-label={`Saved place: ${p.name}`}>
+                <Icon name="star" size={16} fill={saved ? 'currentColor' : 'none'} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="table-wrap compare-table-wrap" tabIndex={0} role="region" aria-label="Comparison table" style={{ marginTop: 'var(--s-4)' }}>
         <table className="table compare-table">
           <caption className="visually-hidden">Tonight’s outlook compared across places</caption>
           <thead>
@@ -121,17 +191,17 @@ export function ComparePage() {
           <tbody>
             {rows.map(({ place: p, outlook: o, weather, receivedAt, failed }) => {
               const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
-              const c = peak ? comfortAt(weather, new Date(peak.time)) : null;
+              const c = peak ? comfortAt(weather, new Date(peak.time), now) : null;
               return (
                 <tr key={p.id} aria-current={p.id === place.id ? 'true' : undefined}>
                   <th scope="row">
-                    <button type="button" className="link-btn" onClick={() => setActivePlace(p)}>
+                    <button type="button" className="link-btn" onClick={() => open(p)}>
                       {p.name}
                     </button>
                     <button
                       type="button"
                       className="btn btn--ghost btn--sm"
-                      onClick={() => toggleFavourite(p)}
+                      onClick={() => toggleFavouriteWithFeedback(p)}
                       aria-pressed={prefs.favourites.some((f) => f.id === p.id)}
                       aria-label={`Saved place: ${p.name}`}
                     >

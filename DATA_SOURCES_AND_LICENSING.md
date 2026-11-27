@@ -141,7 +141,7 @@ GeoNames (CC BY 4.0). Four ambiguous names were corrected manually and four plac
 | astronomy-engine | MIT |
 | maplibre-gl | BSD-3-Clause |
 | zod (Worker only) | MIT |
-| Instrument Serif, Hanken Grotesk, JetBrains Mono (via @fontsource) | SIL Open Font License 1.1 |
+| Plus Jakarta Sans, Hanken Grotesk (via @fontsource, self-hosted) | SIL Open Font License 1.1 |
 
 Fonts are self-hosted (no requests to Google Fonts). The full dependency tree is
 predominantly MIT/ISC/BSD/Apache-2.0; one LGPL-3.0 package (libvips via `sharp`, pulled in

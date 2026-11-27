@@ -7,6 +7,34 @@ import { Sparkline } from '../../components/charts.tsx';
 import { useSpaceWeather } from '../../hooks/useData.ts';
 import { formatDayHM } from '../../../engine/time.ts';
 import { ago } from '../../lib/format.ts';
+import { distanceKm } from '../../../engine/geo/geo.ts';
+
+type SolarWindSummary = ReturnType<typeof summariseSolarWind>;
+
+/** One plain-English word for what the solar wind is doing to aurora chances. */
+export function solarWindVerdict(s: SolarWindSummary): string {
+  if (s.state === 'unavailable' || s.bz30 === null) return 'Unavailable';
+  if (s.favourable) return 'Favourable';
+  if (s.bz30 <= -3) return 'Mildly favourable';
+  if (s.bz30 >= 3) return 'Unfavourable';
+  return 'Neutral';
+}
+
+/** One-line summary used as the collapsed Space-weather disclosure label. */
+export function SpaceWeatherSummaryLine({ spaceWeather }: { spaceWeather: SpaceWeatherInputs | null }) {
+  const { now } = useApp();
+  const summary = summariseSolarWind(spaceWeather?.solarWind ?? null, now);
+  const kp = currentKp(spaceWeather?.kp ?? null, now);
+  const mags = spaceWeather?.magnetometers?.stations ?? [];
+  const hot = mags.filter((m) => m.rx !== null && m.rx >= m.threshold).length;
+  const parts = [`Solar wind ${solarWindVerdict(summary).toLowerCase()}`, kp ? `Kp ${kp.kp.toFixed(1)}` : 'Kp —'];
+  if (mags.length) parts.push(hot ? `${hot} station${hot > 1 ? 's' : ''} active` : 'stations quiet');
+  return (
+    <span>
+      Live space weather <span className="subtle">· {parts.join(' · ')}</span>
+    </span>
+  );
+}
 
 export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherInputs | null }) {
   const { now, place } = useApp();
@@ -17,15 +45,18 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
   const samples = (spaceWeather?.solarWind?.samples ?? []).slice(-120);
   const mags = spaceWeather?.magnetometers?.stations ?? [];
   const hot = mags.filter((m) => m.rx !== null && m.rx >= m.threshold);
+  const nearest = mags.length ? mags.reduce((a, b) => (distanceKm(place, a) <= distanceKm(place, b) ? a : b)) : null;
+  const verdict = solarWindVerdict(summary);
 
   return (
     <div className="grid-3">
-      <Card eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={summary.state === 'unavailable' ? 'Unavailable' : `Bz ${summary.bz30 === null ? '—' : `${summary.bz30 > 0 ? '+' : ''}${summary.bz30.toFixed(1)} nT`}`}>
+      <Card eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={verdict}>
         <Sparkline values={samples.map((s) => s.bz ?? null)} zero label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
           {summary.summary}
         </p>
         <div className="row wrap" style={{ marginTop: 'var(--s-3)', gap: 'var(--s-2)' }}>
+          <Pill>Bz {summary.bz30 === null ? '—' : `${summary.bz30 > 0 ? '+' : ''}${summary.bz30.toFixed(1)} nT`}</Pill>
           <Pill>{summary.speed === null ? '—' : `${Math.round(summary.speed)} km/s`}</Pill>
           <Pill>{summary.density === null ? '—' : `${summary.density.toFixed(1)} p/cm³`}</Pill>
           {summary.state !== 'ok' ? <Pill tone="warning" icon="alert">{summary.state === 'stale' ? 'stale' : 'missing'}</Pill> : null}
@@ -59,8 +90,11 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
             {mags.map((m) => {
               const ratio = m.rx === null ? 0 : Math.min(1.5, m.rx / m.threshold);
               return (
-                <li key={m.code} title={`${m.name}: hourly range ${m.rx ?? '—'} nT, threshold ${m.threshold} nT${m.thresholdPublished ? '' : ' (interpolated)'}`}>
-                  <span className="mag-list__name">{m.name}</span>
+                <li key={m.code} className={m.code === nearest?.code ? 'mag-list__nearest' : undefined} title={`${m.name}: hourly range ${m.rx ?? '—'} nT, threshold ${m.threshold} nT${m.thresholdPublished ? '' : ' (interpolated)'}`}>
+                  <span className="mag-list__name">
+                    {m.name}
+                    {m.code === nearest?.code ? <span className="subtle"> · nearest</span> : null}
+                  </span>
                   <span className="mag-list__bar" aria-hidden="true">
                     <span style={{ width: `${(ratio / 1.5) * 100}%`, background: ratio >= 1 ? 'var(--c-aurora)' : 'var(--c-ice)' }} />
                     <i style={{ left: `${(1 / 1.5) * 100}%` }} />

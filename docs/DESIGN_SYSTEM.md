@@ -17,8 +17,21 @@ one clear statement, evidence one tap away.
 
 ## Logo
 
-An auroral arc rising over a horizon line, with an observer point — the act of looking
-north. Wordmark set in Instrument Serif. Files: `public/favicon.svg`,
+**Luminous auroral curtain over a northern horizon, with Polaris.** A glass-like night
+squircle with a vertical sky gradient; a soft horizon glow (the *kajo*); an auroral curtain
+whose bright, crisp lower edge fades upward — as real aurora does; a curved dark horizon with a
+hairline highlight; and a four-point North Star (looking north). The React mark uses only
+colour tokens (and `useId()` for gradient ids), so it turns red in night-vision mode by
+itself. Wordmark: Plus Jakarta Sans 600, 1.22 rem, −0.03em. `public/favicon.svg` uses the same
+geometry with a thicker arc and larger star for 16 px; app icons are rendered from
+`scripts/icon-source.svg` (`node scripts/build-icons.mjs`).
+
+## Interaction states
+
+Defined once in `src/client/design/interaction.css` with the `--c-surface-hover`,
+`--c-surface-active`, `--c-line-hover`, `--c-hover-tint` and `--c-active-tint` tokens (dark
+and night-vision values). Hover only applies under `@media (hover: hover)` (no sticky states
+on touch); every control has press (`:active`) feedback; disabled controls never react. Files: `public/favicon.svg`,
 `scripts/icon-source.svg`, `LogoMark` in `src/client/components/Icon.tsx`.
 
 ## Colour tokens (`src/client/design/tokens.css`)
@@ -45,9 +58,9 @@ A one-tap toggle (eye icon) sits in the header on every page.
 
 | Role | Family | Size |
 |---|---|---|
-| Display (headline, page titles) | Instrument Serif 400 | `--fs-display` clamp(2.5rem…4.5rem), `--fs-3xl` |
+| Display (headline, page titles, sections, wordmark) | Plus Jakarta Sans Variable 500–600, tracking −0.02 to −0.03em | `--fs-display` clamp(2rem…3.25rem), `--fs-3xl` 1.875rem |
 | UI and body | Hanken Grotesk Variable | 0.6875–1.375 rem scale (`--fs-2xs`…`--fs-xl`) |
-| Data / code | JetBrains Mono Variable | 0.92em |
+| Data / code | System monospace stack (no web font) | 0.92em |
 
 Numbers use tabular figures. Eyebrows: 11 px, 600, +0.09em, uppercase.
 
@@ -59,7 +72,10 @@ soft shadow (`--shadow-1/2`). Cards: surface + 1 px hairline (`--c-line`).
 ## Components (`src/client/components`)
 
 * `Card`, `Section`, `Disclosure` (native `<details>`), `Sheet` (native `<dialog>`)
-* `Pill` (positive/info/warning/negative), `ConfidenceBadge` (three bars + label),
+* `Toast` (global feedback: polite live region for info/positive, alert for warnings,
+  optional Undo-style action, pauses while hovered/focused, night-vision safe)
+* `Pill` (positive/info/warning/negative), `ConfidenceBadge` / `ConfidenceGlyph` (three bars,
+  filled to the level — shape and colour),
   `CategoryMeter` (five segments), `SourceChips` (state dot + freshness)
 * `Segmented`, switches, inputs, tables (scrollable regions are keyboard-focusable)
 * Charts: `NightStrip` (compact hourly), `NightTimeline` (four aligned rows + confidence

@@ -6,8 +6,17 @@ import { roundCoord } from '../../../engine/geo/geo.ts';
 import { REPORT_COORD_STEP } from '../../../shared/api.ts';
 import { sightings, usePreferences, type Sighting } from '../../state/store.ts';
 import { formatHM } from '../../../engine/time.ts';
+import { toast } from '../../state/toast.ts';
+import { useReports } from '../../hooks/useData.ts';
 
 const INTENSITY = ['faint', 'weak', 'moderate', 'bright', 'very bright'];
+const WHEN_CHIPS = [
+  { value: '0', label: 'Now' },
+  { value: '15', label: '15 min ago' },
+  { value: '30', label: '30 min ago' },
+  { value: '60', label: '1 h ago' },
+  { value: 'earlier', label: 'Earlier…' },
+];
 
 export function SightingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { place, now } = useApp();
@@ -16,6 +25,10 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [visibility, setVisibility] = useState<'naked-eye' | 'camera-only'>('naked-eye');
   const [intensity, setIntensity] = useState(3);
   const [minutesAgo, setMinutesAgo] = useState(0);
+  const [earlier, setEarlier] = useState(false);
+  const reports = useReports(open);
+  // Sharing is only offered when this deployment actually accepts community reports.
+  const reportsEnabled = reports.data?.data.enabled === true;
   const [attachLocation, setAttachLocation] = useState(true);
   const [share, setShare] = useState(prefs.shareReports);
   const [status, setStatus] = useState<{ text: string; tone: 'info' | 'warning' } | null>(null);
@@ -37,6 +50,7 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
       setVisibility('naked-eye');
       setIntensity(3);
       setMinutesAgo(0);
+      setEarlier(false);
       setAttachLocation(true);
       setShare(prefs.shareReports);
       setStatus(null);
@@ -71,7 +85,7 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
       shared: false,
     };
     let shareFailed: string | null = null;
-    if (share) {
+    if (share && reportsEnabled) {
       try {
         await api.postReport({ observedAt, saw: seen, visibility: item.visibility, intensity: item.intensity, lat, lon });
         item.shared = true;
@@ -86,8 +100,12 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
       setSubmitting(false);
       return;
     }
-    setStatus({ text: item.shared ? 'Saved and shared anonymously. Thank you!' : 'Saved on this device.', tone: 'info' });
-    closeTimer.current = window.setTimeout(close, 1400);
+    const msg = item.shared ? 'Sighting saved and shared anonymously. Thank you!' : 'Sighting saved on this device.';
+    setStatus({ text: msg, tone: 'info' });
+    closeTimer.current = window.setTimeout(() => {
+      close();
+      toast.show({ message: msg, tone: 'positive' });
+    }, 1400);
   };
 
   return (
@@ -127,32 +145,48 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
                 ]}
               />
             </div>
-            <div className="field">
-              <label htmlFor="intensity">Perceived intensity: {INTENSITY[intensity - 1]}</label>
-              <input
-                id="intensity"
-                type="range"
-                min={1}
-                max={5}
-                value={intensity}
-                aria-valuetext={INTENSITY[intensity - 1]}
-                onChange={(e) => setIntensity(Number(e.target.value))}
+            <div className="stack-sm">
+              <span className="eyebrow">How bright?</span>
+              <Segmented
+                label="Perceived intensity"
+                value={String(intensity)}
+                onChange={(v) => setIntensity(Number(v))}
+                options={INTENSITY.map((l, i) => ({ value: String(i + 1), label: l.replace('very bright', 'very') , title: l }))}
               />
             </div>
           </>
         ) : null}
-        <div className="field">
-          <label htmlFor="when">When: {formatHM(new Date(now.getTime() - minutesAgo * 60_000), place.timezone)}</label>
-          <input
-            id="when"
-            type="range"
-            min={0}
-            max={360}
-            step={10}
-            value={minutesAgo}
-            aria-valuetext={minutesAgo === 0 ? 'now' : `${minutesAgo} minutes ago`}
-            onChange={(e) => setMinutesAgo(Number(e.target.value))}
+        <div className="stack-sm">
+          <span className="eyebrow">When? · {formatHM(new Date(now.getTime() - minutesAgo * 60_000), place.timezone)}</span>
+          <Segmented
+            label="When"
+            value={earlier ? 'earlier' : String(minutesAgo)}
+            onChange={(v) => {
+              if (v === 'earlier') {
+                setEarlier(true);
+                if (minutesAgo < 90) setMinutesAgo(90);
+              } else {
+                setEarlier(false);
+                setMinutesAgo(Number(v));
+              }
+            }}
+            options={WHEN_CHIPS}
           />
+          {earlier ? (
+            <div className="field">
+              <label htmlFor="when">How long ago: {minutesAgo >= 60 ? `${Math.floor(minutesAgo / 60)} h ${minutesAgo % 60 ? `${minutesAgo % 60} min` : ''}` : `${minutesAgo} min`}</label>
+              <input
+                id="when"
+                type="range"
+                min={0}
+                max={360}
+                step={10}
+                value={minutesAgo}
+                aria-valuetext={minutesAgo === 0 ? 'now' : `${minutesAgo} minutes ago`}
+                onChange={(e) => setMinutesAgo(Number(e.target.value))}
+              />
+            </div>
+          ) : null}
         </div>
         <label className="switch">
           <span className="switch__text">
@@ -161,13 +195,15 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
           </span>
           <input type="checkbox" checked={attachLocation} onChange={(e) => setAttachLocation(e.target.checked)} />
         </label>
-        <label className="switch">
-          <span className="switch__text">
-            <span>Share anonymously with the community map</span>
-            <span className="switch__hint">No account, no IP stored. Only time, yes/no, visibility, intensity and the ~10 km cell.</span>
-          </span>
-          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-        </label>
+        {reportsEnabled ? (
+          <label className="switch">
+            <span className="switch__text">
+              <span>Share anonymously with the community map</span>
+              <span className="switch__hint">No account, no IP stored. Only time, yes/no, visibility, intensity and the ~10 km cell.</span>
+            </span>
+            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+          </label>
+        ) : null}
         {status ? (
           <Notice tone={status.tone} live>
             {status.text}

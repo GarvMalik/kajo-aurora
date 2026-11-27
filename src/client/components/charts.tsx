@@ -25,6 +25,7 @@ export function NightStrip({ hours, tz, onSelect, selected }: { hours: HourAsses
   if (hours.length === 0) return null;
   const step = hours.length > 16 ? 2 : 1;
   return (
+    <div className="strip-scroll" tabIndex={0} role="group" aria-label="Hourly outlook (scroll sideways on small screens)">
     <ul className="strip" style={{ '--n': hours.length } as CSSProperties} aria-label="Outlook by hour">
       {hours.map((h, i) => {
         const f = h.favourability ?? 0;
@@ -62,6 +63,7 @@ export function NightStrip({ hours, tz, onSelect, selected }: { hours: HourAsses
         );
       })}
     </ul>
+    </div>
   );
 }
 
@@ -212,6 +214,12 @@ export function NightTimeline({
               {r.render(n)}
             </svg>
             <span className="timeline__sel" style={{ left: `${(selected / n) * 100}%`, width: `${100 / n}%` }} aria-hidden="true" />
+            {/* Pointer shortcut: the whole column height selects that hour. Keyboard and screen-reader users use the hour tabs below. */}
+            <div className="timeline__cols" aria-hidden="true">
+              {hours.map((h, i) => (
+                <span key={h.time} className="timeline__col" data-selected={i === selected || undefined} title={`${formatHM(h.time, tz)} — ${categoryLabel(h.category)}`} onClick={() => onSelect(i)} />
+              ))}
+            </div>
           </div>
         </div>
       ))}

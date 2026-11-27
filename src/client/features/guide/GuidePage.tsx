@@ -18,13 +18,18 @@ export function GuidePage() {
           Practical starting points — not a universal recipe. The right settings depend on how bright and fast the aurora is, your equipment, the Moon and any
           nearby lights. Take a test shot, look at it, adjust.
         </p>
+        <nav className="anchor-pills" aria-label="On this page">
+          <a href="#before">Before you go</a>
+          <a href="#phone">Smartphones</a>
+          <a href="#camera">Mirrorless & DSLR</a>
+        </nav>
       </div>
 
       <Section title="Before you go" id="before">
         <div className="grid-3">
           <Card eyebrow="Dark adaptation" title="Give your eyes 15–20 minutes">
             <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
-              Avoid white screens and torches. Kajo’s night-vision mode (Settings) turns the app red to protect your dark-adapted eyes.
+              Avoid white screens and torches. Kajo’s night-vision mode (the goggles button at the top of every page) turns the app red to protect your dark-adapted eyes.
             </p>
           </Card>
           <Card eyebrow="Where to look" title="Usually north">

@@ -3,7 +3,7 @@ import { Card, ConfidenceBadge, Pill } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
 import { categoryLabel } from '../../lib/format.ts';
-import { setActivePlace } from '../../state/store.ts';
+import { selectPlace } from '../../lib/actions.ts';
 import { useCloudGap } from './useCloudGap.ts';
 
 export function CloudGapCard({ compact = false }: { compact?: boolean }) {
@@ -39,7 +39,7 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
                   </span>
                 ))}
               </div>
-              <button type="button" className="btn btn--sm" onClick={() => setActivePlace(c.place)} aria-label={`Show the outlook for ${c.place.name}`}>
+              <button type="button" className="btn btn--sm" onClick={() => selectPlace(c.place, { scrollTop: true })} aria-label={`Show the outlook for ${c.place.name}`}>
                 View
               </button>
             </div>

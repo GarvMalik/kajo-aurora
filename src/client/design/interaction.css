@@ -1,0 +1,260 @@
+/*
+ * Unified interaction states. Every control gets:
+ *  - hover feedback only on devices that really hover (no sticky states on touch),
+ *  - press (:active) feedback everywhere,
+ *  - no hover/press on disabled controls,
+ *  - smooth transitions (disabled automatically under prefers-reduced-motion).
+ * Colours come from the --c-*-hover / --c-*-active tokens, so night-vision mode works too.
+ */
+:root {
+  --t-interact: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out);
+}
+
+a,
+.btn,
+.link-btn,
+.app-header__brand,
+.loc-button,
+.top-nav__link,
+.bottom-nav__link,
+.disclosure > summary,
+.segmented button,
+.switch,
+.switch input[type='checkbox'],
+.input,
+.select,
+.strip__col,
+.timeline__hour,
+.compare-tile,
+.loc-row__main,
+.map-toggle,
+.toast__action,
+.toast__close,
+.dim--link,
+.hero__window-link,
+.logo__mark,
+.logo__frame {
+  transition: var(--t-interact);
+}
+
+/* Clickable cues at rest */
+.switch,
+.select,
+input[type='range'],
+.map-toggle,
+.disclosure > summary {
+  cursor: pointer;
+}
+
+.switch:has(input:disabled),
+.map-toggle:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.map-toggle:has(input:disabled) {
+  opacity: 0.5;
+}
+
+.disclosure > summary,
+.map-toggle {
+  border-radius: var(--r-sm);
+}
+
+.compare-tile {
+  border-color: var(--c-line-2);
+}
+
+.select:focus {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ Hover (pointer devices) */
+@media (hover: hover) {
+  a:hover,
+  .link-btn:hover,
+  .app-footer a:hover {
+    color: var(--c-text);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-hover);
+    color: var(--c-text);
+    text-decoration: none;
+  }
+
+  .btn--ghost:hover:not(:disabled) {
+    background: var(--c-hover-tint);
+    border-color: var(--c-line);
+  }
+
+  .btn--primary:hover:not(:disabled) {
+    background: var(--c-text);
+    color: var(--c-bg);
+    opacity: 0.9;
+    box-shadow: 0 0 0 2px var(--c-line-hover);
+  }
+
+  .btn--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--c-rose) 26%, var(--c-surface-2));
+    border-color: var(--c-rose);
+  }
+
+  .app-header__actions [aria-pressed='true']:hover {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-hover);
+  }
+
+  .app-header__brand:hover {
+    color: var(--c-text);
+    text-decoration: none;
+  }
+
+  .app-header__brand:hover .logo__frame {
+    stroke: var(--c-line-hover);
+  }
+
+  .app-header__brand:hover .logo__mark {
+    transform: translateY(-0.5px);
+  }
+
+  .loc-button:hover {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-hover);
+  }
+
+  .top-nav__link:hover,
+  .bottom-nav__link:hover {
+    background: var(--c-hover-tint);
+    color: var(--c-text);
+    text-decoration: none;
+  }
+
+  .disclosure > summary:hover {
+    background: var(--c-hover-tint);
+    color: var(--c-text);
+  }
+
+  .segmented button:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--c-hover-tint);
+    color: var(--c-text);
+  }
+
+  .switch:not(:has(input:disabled)):hover {
+    background: var(--c-hover-tint);
+    border-radius: var(--r-sm);
+  }
+
+  .switch:not(:has(input:disabled)):hover input[type='checkbox'] {
+    border-color: var(--c-line-hover);
+  }
+
+  .input:hover:not(:disabled),
+  .select:hover:not(:disabled) {
+    border-color: var(--c-line-hover);
+    background: var(--c-surface-2);
+  }
+
+  button.strip__col:hover {
+    box-shadow: inset 0 0 0 1px var(--c-line-hover);
+    filter: brightness(1.15);
+  }
+
+  .timeline__hour:hover:not([aria-selected='true']),
+  .timeline__col:hover {
+    background: var(--c-hover-tint);
+    color: var(--c-text);
+  }
+
+  .compare-tile:hover,
+  .loc-row__main:hover,
+  .dim--link:hover {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-hover);
+    transform: translateY(-1px);
+  }
+
+  .hero__window-link:hover {
+    border-bottom-color: var(--c-text-2);
+  }
+  .hero__window-link:hover svg,
+  .dim--link:hover .dim__chev {
+    color: var(--c-text);
+  }
+
+  .compare-tile.is-active:hover {
+    border-color: color-mix(in srgb, var(--c-ice) 70%, transparent);
+  }
+
+  .map-toggle:not(:has(input:disabled)):hover {
+    background: var(--c-hover-tint);
+  }
+
+  .maplibregl-ctrl-group button:hover {
+    background-color: var(--c-surface-hover) !important;
+  }
+
+  .maplibregl-ctrl-attrib a:hover {
+    color: var(--c-text);
+  }
+
+  .toast__action:hover,
+  .toast__close:hover {
+    background: var(--c-surface-hover);
+    color: var(--c-text);
+  }
+}
+
+/* ------------------------------------------------------------------ Press (all devices) */
+.btn:active:not(:disabled),
+.toast__action:active,
+.toast__close:active {
+  background: var(--c-surface-active);
+  transform: scale(0.98);
+}
+
+.btn--primary:active:not(:disabled) {
+  background: var(--c-text);
+  opacity: 0.82;
+}
+
+a:active,
+.link-btn:active {
+  opacity: 0.78;
+}
+
+.app-header__brand:active {
+  transform: scale(0.98);
+}
+
+.loc-button:active {
+  background: var(--c-surface-active);
+  transform: scale(0.99);
+}
+
+.top-nav__link:active,
+.bottom-nav__link:active,
+.disclosure > summary:active,
+.segmented button:active:not(:disabled),
+.timeline__hour:active,
+.map-toggle:active,
+button.strip__col:active {
+  background: var(--c-active-tint);
+}
+
+.top-nav__link:active,
+.bottom-nav__link:active {
+  transform: scale(0.97);
+}
+
+.compare-tile:active,
+.loc-row__main:active,
+.dim--link:active {
+  background: var(--c-surface-active);
+  transform: scale(0.99);
+}

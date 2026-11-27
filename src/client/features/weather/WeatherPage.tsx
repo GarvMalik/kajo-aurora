@@ -6,6 +6,7 @@ import { comfortAt } from '../../../engine/weather/comfort.ts';
 import { formatHM } from '../../../engine/time.ts';
 import { Card, ConfidenceBadge, Disclosure, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
 import { HourlyChart } from '../../components/charts.tsx';
+import { SKY_LABEL } from '../../../engine/outlook.ts';
 import { ago, pct, temp } from '../../lib/format.ts';
 
 const MODEL_COLORS = ['var(--c-text)', 'var(--c-ice)', 'var(--c-violet)', 'var(--c-amber)', 'var(--c-aurora)'];
@@ -54,7 +55,7 @@ export function WeatherPage() {
   const slice = <T,>(a: (T | null)[] | null | undefined) => (a ? a.slice(range.start, range.end) : times.map(() => null));
   const obs = weather?.observation ?? null;
   const focus = outlook?.current ?? outlook?.hours.find((h) => h.category !== 'too-bright') ?? null;
-  const comfort = focus ? comfortAt(weather, new Date(focus.time)) : null;
+  const comfort = focus ? comfortAt(weather, new Date(focus.time), now) : null;
 
   // Effective cloud per model aligned to the primary model's hours (for the comparison chart).
   const modelCloud = models.map((m, k) => ({
@@ -89,18 +90,18 @@ export function WeatherPage() {
         <Card headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Now (forecast)' : focus ? `Tonight at ${formatHM(focus.time, place.timezone)}` : 'Forecast'} title={focus ? `${pct(focus.sky.effectiveCloud)} cloud` : '—'}>
           {focus ? (
             <div className="stack-sm">
-              <span className="muted">{focus.sky.level.replace('-', ' ')} · models {focus.sky.agreement.replace('-', ' ')}</span>
+              <span className="muted">{SKY_LABEL[focus.sky.level]} · models {focus.sky.agreement.replace('-', ' ')}</span>
               <ConfidenceBadge level={focus.sky.confidence} />
             </div>
           ) : (
             <p className="subtle">No forecast for this hour.</p>
           )}
         </Card>
-        <Card headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `${obs.cloudOktas}/8 cloud` : 'No cloud report') : 'No station nearby'}>
+        <Card headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `~${Math.round((obs.cloudOktas / 8) * 100)} % cloud` : 'No cloud report') : 'No station nearby'}>
           {obs ? (
             <div className="stack-sm">
               <span className="muted">
-                FMI · {obs.stationName} ({Math.round(obs.distanceKm)} km)
+                FMI · {obs.stationName} ({Math.round(obs.distanceKm)} km){obs.cloudOktas !== null ? ` · ${obs.cloudOktas}/8 oktas` : ''}
               </span>
               <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
                 {temp(obs.temperature)} · visibility {obs.visibilityM !== null ? `${(obs.visibilityM / 1000).toFixed(0)} km` : '—'} · measured {ago(obs.time, now)}
@@ -133,10 +134,15 @@ export function WeatherPage() {
               value={effSpan}
               onChange={setSpan}
               options={[
-                { value: 'night', label: 'Tonight' },
+                { value: 'night', label: 'Tonight', disabled: nightHoursLeft < 2, title: nightHoursLeft < 2 ? 'Tonight’s dark hours have nearly ended' : undefined },
                 { value: '36h', label: 'Next 36 h' },
               ]}
             />
+            {nightHoursLeft < 2 ? (
+              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+                Tonight’s window has nearly ended — showing the next 36 h.
+              </span>
+            ) : null}
             <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)', minWidth: 0, maxWidth: '100%' }}>
               <span className="subtle">Model</span>
               <select className="select" style={{ minHeight: 44, width: 'auto', minWidth: 0, maxWidth: '100%' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
@@ -214,7 +220,7 @@ export function WeatherPage() {
             </Card>
           </Section>
 
-          <div className="grid-2">
+          <div className="grid-3">
             <Section title="Temperature" id="temp">
               <Card>
                 <HourlyChart
@@ -229,25 +235,38 @@ export function WeatherPage() {
                 />
               </Card>
             </Section>
-            <Section title="Wind & precipitation" id="wind">
+            <Section title="Wind" id="wind">
               <Card>
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
-                  unit=""
+                  unit=" m/s"
                   min={0}
-                  label="Wind gusts (m/s) and precipitation (mm/h)"
+                  label="Wind speed and gusts, metres per second"
                   series={[
-                    { label: 'Precipitation mm/h', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar' },
-                    { label: 'Gusts m/s', color: 'var(--c-violet)', values: slice(primary.windGust) },
-                    { label: 'Wind m/s', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dashed: true },
+                    { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust) },
+                    { label: 'Wind', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dashed: true },
                   ]}
+                />
+              </Card>
+            </Section>
+            <Section title="Precipitation" id="precip">
+              <Card>
+                <HourlyChart
+                  times={times}
+                  tz={place.timezone}
+                  unit=" mm/h"
+                  min={0}
+                  label="Precipitation, millimetres per hour"
+                  series={[{ label: 'Precipitation', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar' }]}
                 />
               </Card>
             </Section>
           </div>
 
-          <Section title="Hour table" id="table">
+          <section className="section" id="table" aria-labelledby="table-title">
+            <h2 className="visually-hidden" id="table-title">Hour table</h2>
+            <Disclosure summary="Show full hourly weather table" icon="layers">
             <div className="table-wrap" tabIndex={0} role="region" aria-label="Scrollable table">
               <table className="table">
                 <caption className="visually-hidden">Hourly weather for {place.name}</caption>
@@ -291,7 +310,8 @@ export function WeatherPage() {
             <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>
               Precipitation probability is shown for information only — it is never used as a cloud amount.
             </p>
-          </Section>
+            </Disclosure>
+          </section>
         </>
       ) : null}
 

@@ -3,6 +3,14 @@ import { buildNightOutlook } from '../../engine/outlook.ts';
 import type { NightOutlook, Place, SourceStatus, SpaceWeatherInputs, WeatherInputs } from '../../engine/types.ts';
 import { useOvation, useSpaceWeather, useWeather } from './useData.ts';
 
+export interface RefreshResult {
+  ok: boolean;
+  offline: boolean;
+  failedCount: number;
+  /** Oldest receipt time of offline (cached) data, if any. */
+  cachedAt: number | null;
+}
+
 export interface OutlookState {
   outlook: NightOutlook | null;
   tomorrow: NightOutlook | null;
@@ -14,7 +22,8 @@ export interface OutlookState {
   offline: boolean;
   /** Oldest time at which any displayed dataset was received by the device. */
   receivedAt: number | null;
-  refetch: () => void;
+  /** Refetch all sources; resolves with what happened (for user feedback). */
+  refetch: () => Promise<RefreshResult>;
   isFetching: boolean;
   errors: string[];
 }
@@ -75,7 +84,8 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
     return buildNightOutlook({ place, now: new Date(minute * 60_000), spaceWeather, weather, sources, nightFrom: from });
   }, [opts.tomorrow, outlook, place, spaceWeather, weather, sources, minute]);
 
-  const received = [sw.data?.receivedAt, ov.data?.receivedAt, wxForPlace ? wx.data?.receivedAt : undefined].filter((x): x is number => typeof x === 'number');
+  // 0 = offline copy without a known receipt time; it must not hide real timestamps.
+  const received = [sw.data?.receivedAt, ov.data?.receivedAt, wxForPlace ? wx.data?.receivedAt : undefined].filter((x): x is number => typeof x === 'number' && x > 0);
   const errors = [sw.error, ov.error, wx.error].filter(Boolean).map((e) => (e instanceof Error ? e.message : String(e)));
 
   return {
@@ -87,10 +97,23 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
     loading: stillLoading && !outlook,
     offline: !!(sw.data?.offline || ov.data?.offline || (wxForPlace && wx.data?.offline)),
     receivedAt: received.length ? Math.min(...received) : null,
-    refetch: () => {
-      void sw.refetch();
-      void ov.refetch();
-      void wx.refetch();
+    refetch: async () => {
+      const results = await Promise.allSettled([sw.refetch(), ov.refetch(), ...(place ? [wx.refetch()] : [])]);
+      let failedCount = 0;
+      let offline = false;
+      let cachedAt: number | null = null;
+      for (const r of results) {
+        if (r.status === 'rejected' || r.value.isError) {
+          failedCount++;
+          continue;
+        }
+        const d = r.value.data as { offline?: boolean; receivedAt?: number } | undefined;
+        if (d?.offline) {
+          offline = true;
+          if (d.receivedAt && d.receivedAt > 0) cachedAt = cachedAt === null ? d.receivedAt : Math.min(cachedAt, d.receivedAt);
+        }
+      }
+      return { ok: failedCount === 0 && !offline, offline, failedCount, cachedAt };
     },
     isFetching: sw.isFetching || ov.isFetching || wx.isFetching,
     errors,

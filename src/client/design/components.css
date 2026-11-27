@@ -45,9 +45,9 @@
 
 .section__title {
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--fs-2xl);
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
 }
 
 /* ------------------------------------------------------------------ Buttons */
@@ -72,15 +72,7 @@
   white-space: nowrap;
 }
 
-.btn:hover {
-  background: var(--c-surface-3);
-  border-color: var(--c-line-2);
-  color: var(--c-text);
-}
 
-.btn:active {
-  transform: scale(0.98);
-}
 
 .btn[disabled] {
   opacity: 0.5;
@@ -93,20 +85,12 @@
   border-color: transparent;
 }
 
-.btn--primary:hover {
-  background: var(--c-text);
-  color: var(--c-bg);
-  filter: brightness(1.08);
-}
 
 .btn--ghost {
   background: transparent;
   border-color: transparent;
 }
 
-.btn--ghost:hover {
-  background: var(--c-surface-2);
-}
 
 .btn--sm {
   min-height: 34px;
@@ -406,6 +390,11 @@
   min-height: 32px;
 }
 
+.segmented button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .segmented button[aria-pressed='true'] {
   background: var(--c-surface-3);
   color: var(--c-text);
@@ -418,9 +407,13 @@
   gap: var(--s-2);
 }
 
-.field label {
+.field label,
+.field .label {
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+.field .segmented {
+  align-self: flex-start;
 }
 
 .input,
@@ -487,7 +480,6 @@
 
 .switch input[type='checkbox']:disabled {
   cursor: not-allowed;
-  opacity: 0.4;
 }
 
 .switch:has(input:disabled) {
@@ -568,8 +560,9 @@ dialog.sheet[open] {
 
 .sheet__title {
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--fs-xl);
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.02em;
 }
 
 .sheet__body {
@@ -690,4 +683,145 @@ dialog.sheet[open] {
   .loc-button {
     min-height: 44px;
   }
+}
+
+/* ------------------------------------------------------------------ Toasts */
+.toaster {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: var(--s-3);
+  right: var(--s-3);
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--s-3));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .toaster {
+    left: auto;
+    right: var(--s-6);
+    bottom: var(--s-6);
+    width: 380px;
+  }
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line-2);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  box-shadow: var(--shadow-2);
+  animation: toast-in var(--dur-3) var(--ease-out);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+.toast__icon {
+  flex: none;
+  color: var(--c-ice);
+}
+
+.toast[data-tone='positive'] .toast__icon {
+  color: var(--c-aurora);
+}
+
+.toast[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--c-amber) 45%, transparent);
+}
+
+.toast[data-tone='warning'] .toast__icon {
+  color: var(--c-amber);
+}
+
+.toast__msg {
+  flex: 1;
+}
+
+.toast__action {
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-aurora);
+  font-weight: 700;
+}
+
+
+.toast__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-2);
+}
+
+.btn--danger {
+  background: color-mix(in srgb, var(--c-rose) 18%, var(--c-surface-2));
+  border-color: color-mix(in srgb, var(--c-rose) 55%, transparent);
+  color: var(--c-text);
+}
+
+
+/* Inside sheets, segmented rows wrap and use larger targets (cold fingers, gloves). */
+.sheet .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  border-radius: var(--r-lg);
+}
+.sheet .segmented button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border-radius: var(--r-md);
+}
+
+/* "On this page" quick-jump pills (Guide, Science). */
+.anchor-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+.anchor-pills a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .anchor-pills a:hover {
+    background: var(--c-surface-hover);
+    border-color: var(--c-line-hover);
+    color: var(--c-text);
+  }
+}
+.anchor-pills a:active {
+  background: var(--c-surface-active);
+}
+main :where([id]) {
+  scroll-margin-top: calc(var(--header-h) + var(--s-4));
 }

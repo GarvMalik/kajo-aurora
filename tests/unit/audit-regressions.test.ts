@@ -230,3 +230,26 @@ describe('P3 leakage guard rejects invalid timestamps', () => {
     ).toThrow(LeakageError);
   });
 });
+
+describe('Round 2 backend cleanups', () => {
+  it('shows intentional configuration notices to clients', async () => {
+    const { ConfigNotice } = await import('../../src/providers/http.ts');
+    expect(publicErrorMessage(new ConfigNotice('Open-Meteo is disabled by configuration.'))).toBe('Open-Meteo is disabled by configuration.');
+  });
+  it('skips malformed alert rows instead of dropping all alerts', async () => {
+    const { parseAlerts } = await import('../../src/providers/noaa/swpc.ts');
+    const now = new Date('2026-12-10T19:00:00Z');
+    const alerts = parseAlerts(
+      [
+        { product_id: 'X', issue_datetime: 'garbage', message: 'WATCH: Geomagnetic Storm Category G1 Predicted' },
+        { product_id: 'K04W', issue_datetime: '2026-12-10 18:00:00.000', message: 'WARNING: Geomagnetic K-index of 4 expected' },
+      ],
+      now,
+    );
+    expect(alerts).toHaveLength(1);
+  });
+  it('wraps invalid JSON arrays in an UpstreamError', async () => {
+    const { parseArrayHead } = await import('../../src/providers/http.ts');
+    expect(() => parseArrayHead('[{"a":1},{"b"', true)).toThrow();
+  });
+});

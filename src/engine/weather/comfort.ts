@@ -29,7 +29,7 @@ function first<T>(...xs: (T | null | undefined)[]): T | null {
 }
 
 /** Outdoor comfort for watching the sky at `hourStart`, using the first model that has data. */
-export function comfortAt(weather: WeatherInputs | null, hourStart: Date): ComfortSummary {
+export function comfortAt(weather: WeatherInputs | null, hourStart: Date, now: Date = new Date()): ComfortSummary {
   const out: ComfortSummary = {
     temperature: null,
     feelsLike: null,
@@ -43,7 +43,7 @@ export function comfortAt(weather: WeatherInputs | null, hourStart: Date): Comfo
   };
   if (!weather) return out;
   // Prefer fresh models; outdated ones only when nothing fresher exists.
-  for (const m of usableModels(weather, new Date()).models) {
+  for (const m of usableModels(weather, now).models) {
     const i = seriesIndex(m, hourStart);
     if (i < 0) continue;
     out.temperature ??= m.temperature?.[i] ?? null;

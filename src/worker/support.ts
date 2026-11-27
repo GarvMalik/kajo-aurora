@@ -90,6 +90,8 @@ export function rateLimit(ip: string, bucket: string, capacity: number, refillPe
   b.tokens = Math.min(capacity, b.tokens + elapsedMin * refillPerMinute);
   b.updated = now;
   if (b.tokens < 1) {
+    // Keep throttled clients most-recently-used so they are not evicted (and reset) first.
+    buckets.delete(key);
     buckets.set(key, b);
     return false;
   }

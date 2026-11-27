@@ -81,12 +81,18 @@ export function evaluateTriggers(prev: NightOutlook | null, next: NightOutlook, 
   return out;
 }
 
-export async function showNotification(title: string, body: string): Promise<void> {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const reg = await navigator.serviceWorker?.getRegistration();
-  const opts: NotificationOptions = { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: title, data: { url: '/' } };
-  if (reg) await reg.showNotification(title, opts);
-  else new Notification(title, opts);
+/** Show a system notification; resolves false if it could not be displayed. */
+export async function showNotification(title: string, body: string): Promise<boolean> {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const opts: NotificationOptions = { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: title, data: { url: '/' } };
+    if (reg) await reg.showNotification(title, opts);
+    else new Notification(title, opts);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function useNotificationEngine(outlook: NightOutlook | null, sources: SourceStatus[], now: Date): void {
