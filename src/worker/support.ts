@@ -1,5 +1,6 @@
 import type { SourceStatus } from '../engine/types.ts';
 import type { CachedResult } from './cache.ts';
+import { publicErrorMessage, redact } from '../providers/http.ts';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -51,7 +52,7 @@ export function withCacheStatus(status: SourceStatus, result: CachedResult<unkno
     ...status,
     state: 'stale',
     fetchedAt,
-    notes: [...(status.notes ?? []), `Provider currently unreachable (${result.error ?? 'error'}); showing data retrieved at ${fetchedAt}.`],
+    notes: [...(status.notes ?? []), `Provider currently unreachable (${redact(result.error ?? 'error')}); showing data retrieved at ${fetchedAt}.`],
   };
 }
 
@@ -62,7 +63,7 @@ export function unavailable(id: string, label: string, provider: string, error: 
     provider,
     state: 'unavailable',
     fetchedAt: new Date().toISOString(),
-    notes: [error instanceof Error ? error.message : String(error)],
+    notes: [publicErrorMessage(error)],
   };
 }
 
@@ -93,7 +94,15 @@ export function rateLimit(ip: string, bucket: string, capacity: number, refillPe
     return false;
   }
   b.tokens -= 1;
-  buckets.set(key, b);
-  if (buckets.size > 5000) buckets.clear();
+  buckets.delete(key);
+  buckets.set(key, b); // most recently used last
+  if (buckets.size > 5000) {
+    // Evict the least recently used fifth instead of resetting everyone's limits.
+    let drop = 1000;
+    for (const k of buckets.keys()) {
+      if (drop-- <= 0) break;
+      buckets.delete(k);
+    }
+  }
   return true;
 }

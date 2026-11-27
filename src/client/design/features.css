@@ -4,7 +4,7 @@
   overflow: hidden;
   border-radius: var(--r-xl);
   border: 1px solid var(--c-line);
-  background: linear-gradient(180deg, #0c1528 0%, var(--c-surface) 70%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-surface-2) 70%, var(--c-bg)) 0%, var(--c-surface) 70%);
   isolation: isolate;
 }
 
@@ -363,7 +363,7 @@ button.strip__col {
   bottom: 0;
   border-left: 1px solid var(--c-focus);
   border-right: 1px solid var(--c-focus);
-  background: rgba(159, 216, 255, 0.08);
+  background: color-mix(in srgb, var(--c-focus) 10%, transparent);
   pointer-events: none;
   transition: left var(--dur-2) var(--ease-out);
 }
@@ -465,7 +465,21 @@ button.strip__col {
 }
 
 .kp__col.is-predicted .kp__bar {
-  opacity: 0.45;
+  /* Predicted values: hatched fill + outline (not just faded), visible in both themes. */
+  background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px);
+  color: var(--c-ice);
+  outline: 1.5px dashed var(--c-ice);
+  outline-offset: -1.5px;
+}
+
+.kp__col.is-predicted .kp__bar[data-level='active'] {
+  color: var(--c-aurora);
+  outline-color: var(--c-aurora);
+}
+
+.kp__col.is-predicted .kp__bar[data-level='storm'] {
+  color: var(--c-amber);
+  outline-color: var(--c-amber);
 }
 
 .kp__t {
@@ -473,7 +487,7 @@ button.strip__col {
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   color: var(--c-text-3);
 }
 
@@ -792,7 +806,7 @@ button.strip__col {
 
 .maplibregl-ctrl-attrib {
   font-size: 10px;
-  background: rgba(7, 11, 20, 0.7) !important;
+  background: color-mix(in srgb, var(--c-bg) 75%, transparent) !important;
   color: var(--c-text-3);
 }
 
@@ -830,4 +844,20 @@ button.strip__col {
   .dim__detail {
     margin-bottom: var(--s-2);
   }
+}
+
+
+/* ================================================================== Night-vision overrides */
+:root[data-night-vision='true'] .hero[data-tone] {
+  --glow-a: rgba(140, 20, 12, 0.35);
+  --glow-b: rgba(90, 10, 6, 0.25);
+}
+
+:root[data-night-vision='true'] .maplibregl-ctrl-icon {
+  /* Re-colour MapLibre's dark icons to dim red instead of inverting them to white. */
+  filter: invert(1) sepia(1) saturate(8) hue-rotate(-35deg) brightness(0.75);
+}
+
+:root[data-night-vision='true'] .strip__hour {
+  color: var(--c-text);
 }

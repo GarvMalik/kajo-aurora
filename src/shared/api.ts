@@ -94,7 +94,7 @@ export interface HealthResponse {
   ok: boolean;
   time: string;
   version: string;
-  features: { reports: boolean; archive: boolean; openMeteo: boolean; metno: boolean };
+  features: { reports: boolean; archive: boolean; openMeteo: boolean; metno: boolean; metnoContactConfigured: boolean };
 }
 
 /** Coordinate rounding used before any location leaves the device (≈1.1 km latitude). */

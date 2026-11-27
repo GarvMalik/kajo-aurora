@@ -6,6 +6,16 @@ import type { StyleSpecification } from 'maplibre-gl';
  * nearly the same midnight tone so the aurora and cloud layers carry the meaning.
  */
 export interface MapPalette {
+  /** Overlay colours used by MapPage layers. */
+  cloudRamp: [string, string, string];
+  stroke: string;
+  cloudLabel: string;
+  halo: string;
+  report: string;
+  gap: string;
+  gapFill: string;
+  active: string;
+  favourite: string;
   land: string;
   water: string;
   boundary: string;
@@ -16,6 +26,15 @@ export interface MapPalette {
 }
 
 export const NIGHT: MapPalette = {
+  cloudRamp: ['#0f2a3d', '#5c6a87', '#c5cfe0'],
+  stroke: '#0d1626',
+  cloudLabel: '#b9c5d8',
+  halo: '#070b14',
+  report: '#72e3b4',
+  gap: '#92c9ef',
+  gapFill: 'rgba(146, 201, 239, 0.15)',
+  active: '#eaf0f8',
+  favourite: '#eebd6c',
   land: '#0d1626',
   water: '#070c17',
   boundary: '#4a5d80',
@@ -26,13 +45,22 @@ export const NIGHT: MapPalette = {
 };
 
 export const RED: MapPalette = {
+  cloudRamp: ['#3a0a08', '#8a2a23', '#df5a4e'],
+  stroke: '#160303',
+  cloudLabel: '#dc5449',
+  halo: '#0a0000',
+  report: '#ff8a7d',
+  gap: '#f06d60',
+  gapFill: 'rgba(240, 109, 96, 0.15)',
+  active: '#ff8a7d',
+  favourite: '#dc5449',
   land: '#160303',
   water: '#0a0101',
-  boundary: '#6e2722',
+  boundary: '#8a2a23',
   road: '#2a0605',
-  label: '#e0544a',
+  label: '#f26b60',
   labelHalo: '#0a0000',
-  labelMinor: '#a8443c',
+  labelMinor: '#dc5449',
 };
 
 export function basemapStyle(p: MapPalette): StyleSpecification {

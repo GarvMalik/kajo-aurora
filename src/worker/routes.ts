@@ -16,9 +16,21 @@ import { fetchMagnetometers, fetchNearestObservation } from '../providers/fmi/fm
 import { fetchLocationforecast } from '../providers/metno/locationforecast.ts';
 import { fetchGrid, fetchPointForecast, geocode, GRID_MODELS, OM_MODELS } from '../providers/openmeteo/openmeteo.ts';
 import { cached } from './cache.ts';
+import { redact } from '../providers/http.ts';
 import { errorJson, flag, json, parseCoord, unavailable, withCacheStatus, type Env } from './support.ts';
 
 export const APP_VERSION = '1.0.0';
+
+/**
+ * MET Norway requires an identifying User-Agent with a contact. Prefer the configured value;
+ * otherwise identify the app by its own site, using only a well-formed host name.
+ */
+export function metUserAgent(env: Env, url: URL | null): string {
+  const version = env.APP_VERSION ?? APP_VERSION;
+  if (env.MET_USER_AGENT) return env.MET_USER_AGENT;
+  const host = url?.host ?? '';
+  return /^[a-z0-9.-]+(:\d{1,5})?$/i.test(host) ? `KajoAurora/${version} (+https://${host})` : `KajoAurora/${version}`;
+}
 
 /* ------------------------------------------------------------------ /api/space-weather */
 
@@ -45,7 +57,9 @@ export async function spaceWeatherRoute(ctx: ExecutionContext): Promise<Response
     statuses.push(body.magnetometers.status);
   } else statuses.push(unavailable('fmi-magnetometers', 'FMI ground magnetometers', 'Finnish Meteorological Institute', mag.reason));
   if (alerts.status === 'fulfilled') body.alerts = alerts.value.value;
-  return json(body, { maxAge: 30 });
+  // Never let shared caches keep a total outage around.
+  const anyData = body.solarWind || body.kp || body.magnetometers;
+  return json(body, { maxAge: anyData ? 30 : 0 });
 }
 
 /* ------------------------------------------------------------------ /api/ovation */
@@ -58,7 +72,7 @@ export async function ovationRoute(ctx: ExecutionContext): Promise<Response> {
     return json(body, { maxAge: 60 });
   } catch (e) {
     const status = unavailable('noaa-ovation', 'NOAA OVATION aurora model', 'NOAA SWPC', e);
-    return json({ generatedAt: new Date().toISOString(), ovation: null, status } satisfies OvationResponse, { maxAge: 30 });
+    return json({ generatedAt: new Date().toISOString(), ovation: null, status } satisfies OvationResponse, { maxAge: 0 });
   }
 }
 
@@ -75,7 +89,7 @@ export async function weatherRoute(url: URL, env: Env, ctx: ExecutionContext): P
   const now = new Date();
   const useOm = flag(env.OPEN_METEO_ENABLED, true);
   // MET Norway terms: identify the application and a contact point (website or e-mail).
-  const ua = env.MET_USER_AGENT || `KajoAurora/${env.APP_VERSION ?? APP_VERSION} ${url.host}`;
+  const ua = metUserAgent(env, url);
 
   const tasks = await Promise.allSettled([
     ua ? cached(`wx:metno:${key}`, 1800, 6 * 3600, () => fetchLocationforecast(p, ua), ctx) : Promise.reject(new Error('MET_USER_AGENT not configured')),
@@ -115,7 +129,7 @@ export async function weatherRoute(url: URL, env: Env, ctx: ExecutionContext): P
   }
   const weather: WeatherInputs = { models, observation, timezone, statuses };
   const body: WeatherResponse = { generatedAt: now.toISOString(), location: p, weather };
-  return json(body, { maxAge: 300 });
+  return json(body, { maxAge: models.length ? 300 : 0 });
 }
 
 /* ------------------------------------------------------------------ /api/cloud-grid */
@@ -168,23 +182,27 @@ export async function cloudGridRoute(url: URL, env: Env, ctx: ExecutionContext):
     return json({ generatedAt: new Date().toISOString(), regionId, grid: r.value, status } satisfies CloudGridResponse, { maxAge: 600 });
   } catch (e) {
     const status = unavailable('om-grid', 'Regional cloud grid', 'Open-Meteo', e);
-    return json({ generatedAt: new Date().toISOString(), regionId, grid: null, status } satisfies CloudGridResponse, { maxAge: 60 });
+    return json({ generatedAt: new Date().toISOString(), regionId, grid: null, status } satisfies CloudGridResponse, { maxAge: 0 });
   }
 }
 
 /* ------------------------------------------------------------------ /api/geocode */
 
 export async function geocodeRoute(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const q = (url.searchParams.get('q') ?? '').trim();
+  // Normalise to keep cache keys (and upstream quota) bounded.
+  const q = (url.searchParams.get('q') ?? '').trim().replace(/\s+/g, ' ');
   if (q.length < 2 || q.length > 80) return errorJson(400, 'Query must be 2–80 characters.');
   if (!flag(env.OPEN_METEO_ENABLED, true)) return json({ results: [], source: 'disabled' } satisfies GeocodeResponse);
-  const country = url.searchParams.get('country') ?? undefined;
+  const countryRaw = url.searchParams.get('country');
+  if (countryRaw !== null && !/^[A-Za-z]{2}$/.test(countryRaw)) return errorJson(400, 'country must be a two-letter ISO code.');
+  const country = countryRaw ? countryRaw.toUpperCase() : undefined;
   try {
     const r = await cached(`geo:${country ?? '*'}:${q.toLowerCase()}`, 86400, 86400, () => geocode(q, { apiKey: env.OPEN_METEO_API_KEY }, country), ctx);
     const results = r.value.filter((x) => inSupportedArea(x));
     return json({ results, source: 'Open-Meteo Geocoding (GeoNames)' } satisfies GeocodeResponse, { maxAge: 3600 });
   } catch (e) {
-    return errorJson(502, `Geocoding unavailable: ${e instanceof Error ? e.message : String(e)}`);
+    console.error('geocode failed', e instanceof Error ? redact(e.message) : 'unknown');
+    return errorJson(502, 'Online place search is unavailable right now.');
   }
 }
 
@@ -200,6 +218,7 @@ export function healthRoute(env: Env): Response {
       archive: flag(env.ARCHIVE_ENABLED) && !!env.DB,
       openMeteo: flag(env.OPEN_METEO_ENABLED, true),
       metno: true,
+      metnoContactConfigured: !!env.MET_USER_AGENT,
     },
   };
   return json(body);

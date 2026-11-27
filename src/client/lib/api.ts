@@ -30,7 +30,15 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<ApiResult<T>>
     }
     throw new ApiError(msg, res.status);
   }
-  return { data: (await res.json()) as T, offline: res.headers.get('X-Kajo-Offline') === '1', receivedAt: Date.now() };
+  const offline = res.headers.get('X-Kajo-Offline') === '1';
+  // When served from the offline cache, report when the data were actually received, never "now".
+  let receivedAt = Date.now();
+  if (offline) {
+    const cachedAt = Number(res.headers.get('X-Kajo-Cached-At'));
+    const date = Date.parse(res.headers.get('Date') ?? '');
+    receivedAt = Number.isFinite(cachedAt) && cachedAt > 0 ? cachedAt : Number.isFinite(date) ? date : 0;
+  }
+  return { data: (await res.json()) as T, offline, receivedAt };
 }
 
 /** Coordinates are rounded on the device (≈1 km) before any request leaves it. */

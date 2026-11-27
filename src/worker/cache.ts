@@ -1,3 +1,5 @@
+import { publicErrorMessage } from '../providers/http.ts';
+
 /**
  * Layered cache for upstream data:
  *   1. In-isolate memory (fast, free, best-effort — isolates are recycled).
@@ -58,8 +60,9 @@ async function writeCacheApi<T>(key: string, entry: CacheEntry<T>, maxAgeSeconds
   else await p;
 }
 
+/** Insert or refresh an entry (Map iteration order = least recently used first). */
 function remember<T>(key: string, entry: CacheEntry<T>): void {
-  if (memory.size >= MAX_MEMORY_ENTRIES) {
+  if (!memory.has(key) && memory.size >= MAX_MEMORY_ENTRIES) {
     const oldest = memory.keys().next().value;
     if (oldest !== undefined) memory.delete(oldest);
   }
@@ -76,15 +79,19 @@ export async function cached<T>(
   now: () => number = Date.now,
 ): Promise<CachedResult<T>> {
   const t = now();
+  const fresh = (e: CacheEntry<T> | undefined): boolean => !!e && t - e.storedAt < ttlSeconds * 1000;
   let entry = memory.get(key) as CacheEntry<T> | undefined;
-  if (!entry) {
-    const fromApi = await readCacheApi<T>(key);
-    if (fromApi) {
-      entry = fromApi;
-      remember(key, fromApi);
-    }
+  if (entry && fresh(entry)) {
+    remember(key, entry); // refresh LRU position so hot global keys are not evicted
+    return { value: entry.value, storedAt: entry.storedAt, status: 'hit' };
   }
-  if (entry && t - entry.storedAt < ttlSeconds * 1000) {
+  // Memory missing or expired: another isolate in this data centre may have a newer copy.
+  const fromApi = await readCacheApi<T>(key);
+  if (fromApi && (!entry || fromApi.storedAt > entry.storedAt)) {
+    entry = fromApi;
+    remember(key, fromApi);
+  }
+  if (entry && fresh(entry)) {
     return { value: entry.value, storedAt: entry.storedAt, status: 'hit' };
   }
   try {
@@ -99,11 +106,11 @@ export async function cached<T>(
       inflight.set(key, p as Promise<CacheEntry<unknown>>);
       p.finally(() => inflight.delete(key)).catch(() => undefined);
     }
-    const fresh = await p;
-    return { value: fresh.value, storedAt: fresh.storedAt, status: 'miss' };
+    const got = await p;
+    return { value: got.value, storedAt: got.storedAt, status: 'miss' };
   } catch (err) {
     if (entry && t - entry.storedAt < (ttlSeconds + staleSeconds) * 1000) {
-      return { value: entry.value, storedAt: entry.storedAt, status: 'stale', error: err instanceof Error ? err.message : String(err) };
+      return { value: entry.value, storedAt: entry.storedAt, status: 'stale', error: publicErrorMessage(err) };
     }
     throw err;
   }

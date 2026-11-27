@@ -81,7 +81,7 @@ svg {
 }
 
 ::selection {
-  background: rgba(114, 227, 180, 0.28);
+  background: color-mix(in srgb, var(--c-aurora) 30%, transparent);
 }
 
 .tabular {

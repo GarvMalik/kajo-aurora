@@ -123,6 +123,7 @@ export default function MapPage() {
       }),
       'bottom-right',
     );
+    const pal = prefs.nightVision ? RED : NIGHT;
     map.on('load', () => {
       const empty = { type: 'FeatureCollection' as const, features: [] };
       map.addSource('clouds', { type: 'geojson', data: empty });
@@ -132,9 +133,9 @@ export default function MapPage() {
         source: 'clouds',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 5, 6, 12, 9, 22],
-          'circle-color': ['interpolate', ['linear'], ['get', 'cloud'], 0, prefs.nightVision ? '#3a0a08' : '#0f2a3d', 50, prefs.nightVision ? '#7a1e19' : '#5c6a87', 100, prefs.nightVision ? '#c94d43' : '#c5cfe0'],
+          'circle-color': ['interpolate', ['linear'], ['get', 'cloud'], 0, pal.cloudRamp[0], 50, pal.cloudRamp[1], 100, pal.cloudRamp[2]],
           'circle-opacity': ['interpolate', ['linear'], ['get', 'cloud'], 0, 0.35, 100, 0.75],
-          'circle-stroke-color': prefs.nightVision ? '#160303' : '#0d1626',
+          'circle-stroke-color': pal.stroke,
           'circle-stroke-width': 1,
         },
       });
@@ -144,7 +145,7 @@ export default function MapPage() {
         source: 'clouds',
         minzoom: 5.5,
         layout: { 'text-field': ['concat', ['to-string', ['get', 'cloud']], '%'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-offset': [0, 1.6] },
-        paint: { 'text-color': prefs.nightVision ? '#c4463e' : '#b9c5d8', 'text-halo-color': prefs.nightVision ? '#0a0000' : '#070b14', 'text-halo-width': 1 },
+        paint: { 'text-color': pal.cloudLabel, 'text-halo-color': pal.halo, 'text-halo-width': 1 },
       });
       map.addSource('reports', { type: 'geojson', data: empty });
       map.addLayer({
@@ -153,20 +154,20 @@ export default function MapPage() {
         source: 'reports',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['get', 'seen'], 1, 5, 10, 12],
-          'circle-color': prefs.nightVision ? '#ff6b5e' : '#72e3b4',
+          'circle-color': pal.report,
           'circle-opacity': 0.85,
-          'circle-stroke-color': '#070b14',
+          'circle-stroke-color': pal.halo,
           'circle-stroke-width': 1.5,
         },
       });
       map.addSource('gap', { type: 'geojson', data: empty });
-      map.addLayer({ id: 'gap-line', type: 'line', source: 'gap', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#92c9ef', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'gap-line', type: 'line', source: 'gap', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': pal.gap, 'line-width': 1.5, 'line-dasharray': [2, 2] } });
       map.addLayer({
         id: 'gap-dest',
         type: 'circle',
         source: 'gap',
         filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 9, 'circle-color': 'rgba(146,201,239,0.15)', 'circle-stroke-color': '#92c9ef', 'circle-stroke-width': 2 },
+        paint: { 'circle-radius': 9, 'circle-color': pal.gapFill, 'circle-stroke-color': pal.gap, 'circle-stroke-width': 2 },
       });
       map.addSource('places', { type: 'geojson', data: empty });
       map.addLayer({
@@ -175,8 +176,8 @@ export default function MapPage() {
         source: 'places',
         paint: {
           'circle-radius': ['case', ['get', 'active'], 7, 5],
-          'circle-color': ['case', ['get', 'active'], prefs.nightVision ? '#ff6b5e' : '#eaf0f8', prefs.nightVision ? '#c4463e' : '#eebd6c'],
-          'circle-stroke-color': '#070b14',
+          'circle-color': ['case', ['get', 'active'], pal.active, pal.favourite],
+          'circle-stroke-color': pal.halo,
           'circle-stroke-width': 2,
         },
       });
@@ -185,7 +186,7 @@ export default function MapPage() {
         type: 'symbol',
         source: 'places',
         layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, -1.5] },
-        paint: { 'text-color': prefs.nightVision ? '#ff6b5e' : '#eaf0f8', 'text-halo-color': '#070b14', 'text-halo-width': 1.5 },
+        paint: { 'text-color': pal.active, 'text-halo-color': pal.halo, 'text-halo-width': 1.5 },
       });
       setReady(true);
     });

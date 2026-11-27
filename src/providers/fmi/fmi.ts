@@ -57,21 +57,33 @@ export function stationThreshold(code: string, lat: number, lon: number): { thre
   return { threshold: pts[pts.length - 1]!.t, published: false };
 }
 
-const ELEMENT_RE =
-  /<gml:pos>\s*([-\d.]+)\s+([-\d.]+)\s*<\/gml:pos>[\s\S]*?<BsWfs:Time>([^<]+)<\/BsWfs:Time>[\s\S]*?<BsWfs:ParameterName>([^<]+)<\/BsWfs:ParameterName>[\s\S]*?<BsWfs:ParameterValue>([^<]*)<\/BsWfs:ParameterValue>/g;
+const tag = (xml: string, name: string): string | null => {
+  const open = xml.indexOf(`<${name}>`);
+  if (open < 0) return null;
+  const close = xml.indexOf(`</${name}>`, open);
+  return close < 0 ? null : xml.slice(open + name.length + 2, close);
+};
 
-/** Parse the "simple" feature format into per-station X-component samples. */
+/**
+ * Parse the "simple" feature format into per-station X-component samples. The XML is split
+ * per <wfs:member> so a field can never be read from a neighbouring element, and empty or
+ * non-numeric values are rejected (Number('') would otherwise become a false 0 nT sample).
+ */
 export function parseMagnetometers(xml: string, fetchedAt: string): MagnetometerData {
   const byStation = new Map<string, { time: string; x: number }[]>();
-  ELEMENT_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = ELEMENT_RE.exec(xml))) {
-    if (!m[4]!.startsWith('MAGNX')) continue;
-    const v = Number(m[5]);
+  for (const member of xml.split('<wfs:member>').slice(1)) {
+    const name = tag(member, 'BsWfs:ParameterName');
+    if (!name || !name.startsWith('MAGNX')) continue;
+    const raw = (tag(member, 'BsWfs:ParameterValue') ?? '').trim();
+    if (raw === '' || raw.toLowerCase() === 'nan') continue;
+    const v = Number(raw);
     if (!Number.isFinite(v)) continue;
-    const key = `${Number(m[1]).toFixed(3)},${Number(m[2]).toFixed(3)}`;
+    const pos = (tag(member, 'gml:pos') ?? '').trim().split(/\s+/).map(Number);
+    const time = (tag(member, 'BsWfs:Time') ?? '').trim();
+    if (pos.length < 2 || !Number.isFinite(pos[0]) || !Number.isFinite(pos[1]) || !time || !Number.isFinite(Date.parse(time))) continue;
+    const key = `${pos[0]!.toFixed(3)},${pos[1]!.toFixed(3)}`;
     const arr = byStation.get(key) ?? [];
-    arr.push({ time: m[3]!, x: v });
+    arr.push({ time, x: v });
     byStation.set(key, arr);
   }
   const stations: MagnetometerStation[] = [];
@@ -175,7 +187,10 @@ export function parseObservations(xml: string, origin: GeoPoint): WeatherObserva
 
 /** Nearest station (≤ 60 km) with a recent cloud observation, if any. */
 export async function fetchNearestObservation(p: GeoPoint, now: Date, opts: FetchOptions = {}): Promise<WeatherObservation | null> {
-  const bbox = [p.lon - 1.1, p.lat - 0.55, p.lon + 1.1, p.lat + 0.55].map((v) => v.toFixed(2)).join(',');
+  // ±62 km box: longitude degrees shrink with latitude (only ~38 km per degree at 70°N).
+  const dLat = 0.56;
+  const dLon = Math.min(3, 0.56 / Math.max(0.2, Math.cos((p.lat * Math.PI) / 180)));
+  const bbox = [p.lon - dLon, p.lat - dLat, p.lon + dLon, p.lat + dLat].map((v) => v.toFixed(2)).join(',');
   const url = wfsUrl('fmi::observations::weather::multipointcoverage', {
     bbox,
     starttime: isoMinute(new Date(now.getTime() - 90 * 60_000)),

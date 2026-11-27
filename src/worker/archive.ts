@@ -35,6 +35,7 @@ export async function runArchive(env: Env, scheduledTime: Date): Promise<string>
   let locationId: string | null = null;
   if (task.kind === 'space-weather') {
     const [sw, kp, mag] = await Promise.allSettled([fetchSolarWind(), fetchKp(), fetchMagnetometers(new Date())]);
+    if (sw.status === 'rejected' && kp.status === 'rejected' && mag.status === 'rejected') return 'skipped: all space-weather sources failed';
     payload = {
       solarWind: sw.status === 'fulfilled' ? summariseSolarWind(sw.value, new Date()) : null,
       kp: kp.status === 'fulfilled' ? { estimatedNow: kp.value.estimatedNow, blocks: kp.value.blocks.filter((b) => Date.parse(b.time) > Date.now() - 6 * 3600_000) } : null,
@@ -45,8 +46,9 @@ export async function runArchive(env: Env, scheduledTime: Date): Promise<string>
     if (!place) return 'unknown place';
     locationId = place.id;
     if (task.kind === 'weather') {
-      const ua = env.MET_USER_AGENT || `KajoAurora/${env.APP_VERSION ?? '1.0.0'} archive`;
-      const f = await fetchLocationforecast(place, ua);
+      // MET Norway's terms require a contact; the archive only runs with a configured one.
+      if (!env.MET_USER_AGENT) return 'skipped: set MET_USER_AGENT to archive MET Norway forecasts';
+      const f = await fetchLocationforecast(place, env.MET_USER_AGENT);
       const n = Math.min(36, f.series.time.length);
       payload = {
         issuedAt: f.series.issuedAt,
@@ -60,6 +62,7 @@ export async function runArchive(env: Env, scheduledTime: Date): Promise<string>
       };
     } else {
       payload = await fetchNearestObservation(place, new Date());
+      if (!payload) return 'skipped: no observation';
     }
   }
   await env.DB.prepare('INSERT INTO forecast_archive (issued_at, kind, location_id, payload) VALUES (?, ?, ?, ?)')

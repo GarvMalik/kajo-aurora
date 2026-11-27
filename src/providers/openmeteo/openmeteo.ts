@@ -124,7 +124,10 @@ export async function fetchPointForecast(p: GeoPoint, cfg: OpenMeteoConfig, opts
   const json = await fetchJson<Record<string, unknown>>(`${forecastBase(cfg)}?${q}`, { timeoutMs: 9000, ...opts });
   if ((json as { error?: boolean }).error) throw new UpstreamError(`Open-Meteo: ${(json as { reason?: string }).reason ?? 'error'}`, null, 'open-meteo');
   const hourly = json.hourly as Record<string, unknown[]> | undefined;
-  if (hourly?.time) hourly.time = (hourly.time as number[]).map((s) => new Date(s * 1000).toISOString());
+  if (!hourly || !Array.isArray(hourly.time) || !hourly.time.every((t) => typeof t === 'number' && Number.isFinite(t))) {
+    throw new UpstreamError('Open-Meteo: missing or invalid time axis', null, 'open-meteo');
+  }
+  hourly.time = (hourly.time as number[]).map((s) => new Date(s * 1000).toISOString());
   return parsePointForecast(json, new Date().toISOString());
 }
 
@@ -163,7 +166,9 @@ export async function fetchGrid(points: GeoPoint[], cfg: OpenMeteoConfig, hours 
 
 function gridSeries(j: Record<string, unknown>): GridPointSeries {
   const h = (j.hourly ?? {}) as Record<string, unknown[]>;
-  const time = ((h.time as number[] | undefined) ?? []).map((s) => new Date(s * 1000).toISOString());
+  const rawTime = Array.isArray(h.time) ? h.time : [];
+  if (!rawTime.every((t) => typeof t === 'number' && Number.isFinite(t))) throw new UpstreamError('Open-Meteo grid: invalid time axis', null, 'open-meteo');
+  const time = (rawTime as number[]).map((s) => new Date(s * 1000).toISOString());
   const cloudTotal: Record<string, (number | null)[]> = {};
   const cloudHigh: Record<string, (number | null)[]> = {};
   for (const m of GRID_MODELS) {
@@ -171,7 +176,13 @@ function gridSeries(j: Record<string, unknown>): GridPointSeries {
     // MET Nordic has no native layers (Open-Meteo back-fills from ECMWF) — ignore for that model.
     cloudHigh[m] = m === 'metno_seamless' ? time.map(() => null) : (col(h, 'cloud_cover_high', m) ?? time.map(() => null));
   }
-  return { time, cloudTotal, cloudHigh, windGust: col(h, 'wind_gusts_10m', GRID_MODELS[0]), snowfall: col(h, 'snowfall', GRID_MODELS[0]) };
+  return {
+    time,
+    cloudTotal,
+    cloudHigh,
+    windGust: col(h, 'wind_gusts_10m', GRID_MODELS[0]) ?? col(h, 'wind_gusts_10m', GRID_MODELS[1]),
+    snowfall: col(h, 'snowfall', GRID_MODELS[0]) ?? col(h, 'snowfall', GRID_MODELS[1]),
+  };
 }
 
 /* ------------------------------------------------------------------ Geocoding */

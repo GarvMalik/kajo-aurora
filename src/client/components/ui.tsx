@@ -95,9 +95,9 @@ export function Disclosure({ summary, icon, children, defaultOpen = false }: { s
   );
 }
 
-export function Notice({ tone = 'info', children, icon }: { tone?: 'info' | 'warning'; children: ReactNode; icon?: IconName }) {
+export function Notice({ tone = 'info', children, icon, live }: { tone?: 'info' | 'warning'; children: ReactNode; icon?: IconName; live?: boolean }) {
   return (
-    <div className={`notice notice--${tone}`} role={tone === 'warning' ? 'status' : undefined}>
+    <div className={`notice notice--${tone}`} role={tone === 'warning' || live ? 'status' : undefined}>
       <Icon name={icon ?? (tone === 'warning' ? 'alert' : 'info')} size={18} />
       <div>{children}</div>
     </div>

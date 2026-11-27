@@ -34,11 +34,26 @@ describe('NOAA OVATION adapter (real payload)', () => {
     }
     expect(checked).toBe(61 * 360);
   });
-  it('is fast enough for the Workers free plan', () => {
+  it('is fast enough for the Workers free plan (10 ms CPU)', () => {
+    const bytes = new TextEncoder().encode(fixture('noaa-ovation.json.gz'));
+    parseOvation(bytes, FETCHED); // warm-up
+    const runs: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const t0 = performance.now();
+      parseOvation(bytes, FETCHED);
+      runs.push(performance.now() - t0);
+    }
+    runs.sort((a, b) => a - b);
+    // Median, so a busy CI machine does not make the test flaky.
+    expect(runs[3]).toBeLessThan(10);
+  });
+  it('parses raw bytes identically to text', () => {
     const text = fixture('noaa-ovation.json.gz');
-    const t0 = performance.now();
-    for (let i = 0; i < 5; i++) parseOvation(text, FETCHED);
-    expect((performance.now() - t0) / 5).toBeLessThan(15);
+    expect(parseOvation(new TextEncoder().encode(text), FETCHED).values).toEqual(grid.values);
+  });
+  it('reports a truncated file as degraded, not ok', () => {
+    const text = fixture('noaa-ovation.json.gz');
+    expect(parseOvation(text.slice(0, Math.floor(text.length * 0.6)), FETCHED).status.state).toBe('degraded');
   });
   it('feeds the engine geometry', () => {
     const v = localAuroraFromOvation(grid, { lat: 68.9, lon: 27.0 });
@@ -184,7 +199,8 @@ describe('Worker cache', () => {
     const r3 = await cached('k', 60, 600, async () => Promise.reject(new Error('upstream down')), undefined, clock);
     expect(r3.status).toBe('stale');
     expect(r3.value).toEqual({ n: 1 });
-    expect(r3.error).toMatch(/upstream down/);
+    // Errors are sanitised before reaching clients (no URLs or credentials).
+    expect(r3.error).toMatch(/Provider unreachable/);
   });
   it('fails when no usable cached value exists', async () => {
     await expect(cached('k2', 60, 60, async () => Promise.reject(new Error('down')))).rejects.toThrow('down');

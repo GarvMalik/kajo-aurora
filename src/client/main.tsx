@@ -18,8 +18,8 @@ const queryClient = new QueryClient({
       retry: 2,
       retryDelay: (n) => Math.min(30_000, 1500 * 2 ** n),
       refetchOnWindowFocus: true,
-      // Keep showing the last data while refetching; freshness is shown explicitly in the UI.
-      placeholderData: (prev: unknown) => prev,
+      // No placeholderData: data from one query key (e.g. Helsinki's weather) must never be
+      // shown under another key (Inari). Same-key refetches keep their data anyway.
     },
   },
 });

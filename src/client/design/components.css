@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------ Card */
 .card {
   position: relative;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 40%), var(--c-surface);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) 2%, transparent), transparent 40%), var(--c-surface);
   border: 1px solid var(--c-line);
   border-radius: var(--r-lg);
   padding: var(--s-5);
@@ -94,8 +94,9 @@
 }
 
 .btn--primary:hover {
-  background: #fff;
+  background: var(--c-text);
   color: var(--c-bg);
+  filter: brightness(1.08);
 }
 
 .btn--ghost {
@@ -517,7 +518,7 @@ dialog.sheet {
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   background: var(--c-surface);
   color: var(--c-text);
-  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-2);
 }
 
 @media (min-width: 720px) {

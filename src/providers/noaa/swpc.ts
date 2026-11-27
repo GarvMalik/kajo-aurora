@@ -1,5 +1,5 @@
 import type { KpData, KpPoint, OvationGrid, SolarWindData, SolarWindSample, SourceStatus } from '../../engine/types.ts';
-import { fetchJson, fetchJsonArrayHead, fetchText, UpstreamError, type FetchOptions } from '../http.ts';
+import { fetchJson, fetchJsonArrayHead, fetchWithRetry, readBytes, UpstreamError, type FetchOptions } from '../http.ts';
 
 /**
  * NOAA Space Weather Prediction Center adapters.
@@ -31,79 +31,94 @@ export function noaaTime(tag: string): string {
 const NORTH_LAT_START = 30;
 
 /**
- * Parse the OVATION JSON without materialising 65 160 small arrays: a single pass over
- * the text extracting integer triples [lon, lat, value]. ~3× faster than JSON.parse and
- * allocation-free, which matters on the Workers free plan (10 ms CPU per request).
- * Only the northern hemisphere from 30°N is kept.
+ * Parse the OVATION JSON without materialising 65 160 small arrays: one pass over the raw
+ * bytes (no UTF-8 decoding, no allocations per entry), tracking bracket depth so the
+ * coordinates array is delimited structurally. Only the northern hemisphere from 30°N is
+ * kept. A cold parse of the ~900 kB file takes ~6–7 ms, inside the Workers free plan's
+ * 10 ms CPU budget.
  */
-export function parseOvation(text: string, fetchedAt: string): OvationGrid {
-  const obs = /"Observation Time"\s*:\s*"([^"]+)"/.exec(text.slice(0, 400))?.[1];
-  const fc = /"Forecast Time"\s*:\s*"([^"]+)"/.exec(text.slice(0, 400))?.[1];
-  if (!obs || !fc) throw new UpstreamError('OVATION: missing time stamps', null, SWPC_URLS.ovation);
-  const start = text.indexOf('"coordinates"');
-  if (start < 0) throw new UpstreamError('OVATION: missing coordinates', null, SWPC_URLS.ovation);
+export function parseOvation(input: string | Uint8Array, fetchedAt: string): OvationGrid {
+  const b = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  const head = new TextDecoder().decode(b.subarray(0, 4096));
+  const obsRaw = /"Observation Time"\s*:\s*"([^"]+)"/.exec(head)?.[1];
+  const fcRaw = /"Forecast Time"\s*:\s*"([^"]+)"/.exec(head)?.[1];
+  if (!obsRaw || !fcRaw) throw new UpstreamError('OVATION: missing time stamps', null, SWPC_URLS.ovation);
+  const observationTime = noaaTime(obsRaw);
+  const forecastTime = noaaTime(fcRaw);
+  const keyChars = head.indexOf('"coordinates"');
+  if (keyChars < 0) throw new UpstreamError('OVATION: missing coordinates', null, SWPC_URLS.ovation);
+  // The header is ASCII, so the character offset equals the byte offset.
+  const outer = b.indexOf(91 /* [ */, keyChars);
+  if (outer < 0) throw new UpstreamError('OVATION: malformed coordinates', null, SWPC_URLS.ovation);
+
   const nLat = 91 - NORTH_LAT_START;
   const nLon = 360;
   const values = new Array<number>(nLat * nLon).fill(0);
-  let i = text.indexOf('[', start) + 1;
-  const n = text.length;
-  let triple = 0;
-  let count = 0;
+  const n = b.length;
+  let depth = 0;
+  let field = 0;
   let num = 0;
   let neg = false;
   let inNum = false;
   let lon = 0;
   let lat = 0;
-  for (; i < n; i++) {
-    const c = text.charCodeAt(i);
+  let count = 0;
+  let closed = false;
+  for (let i = outer; i < n; i++) {
+    const c = b[i]!;
     if (c >= 48 && c <= 57) {
       num = num * 10 + (c - 48);
       inNum = true;
-    } else if (c === 45) {
+      continue;
+    }
+    if (c === 45) {
       neg = true;
-    } else if (c === 46) {
-      // Decimal values are not expected; skip the fractional part conservatively.
-      while (i + 1 < n && text.charCodeAt(i + 1) >= 48 && text.charCodeAt(i + 1) <= 57) i++;
-    } else {
-      if (inNum) {
-        const v = neg ? -num : num;
-        if (triple === 0) lon = v;
-        else if (triple === 1) lat = v;
-        else {
-          if (lat >= NORTH_LAT_START && lat <= 90 && lon >= 0 && lon < 360) values[(lat - NORTH_LAT_START) * nLon + lon] = v;
-          count++;
-        }
-        triple = (triple + 1) % 3;
-        num = 0;
-        neg = false;
-        inNum = false;
+      continue;
+    }
+    if (c === 46) {
+      // Fractional parts are not expected; skip them conservatively.
+      while (i + 1 < n && b[i + 1]! >= 48 && b[i + 1]! <= 57) i++;
+      continue;
+    }
+    if (inNum) {
+      const v = neg ? -num : num;
+      if (field === 0) lon = v;
+      else if (field === 1) lat = v;
+      else if (field === 2 && lat >= NORTH_LAT_START && lat <= 90 && lon >= 0 && lon < nLon) values[(lat - NORTH_LAT_START) * nLon + lon] = v;
+      field++;
+      num = 0;
+      neg = false;
+      inNum = false;
+    }
+    if (c === 91) {
+      depth++;
+      if (depth === 2) field = 0;
+    } else if (c === 93) {
+      if (depth === 2 && field === 3) count++;
+      depth--;
+      if (depth === 0) {
+        closed = true;
+        break;
       }
-      if (c === 125 /* } */) break; // end of object after coordinates
     }
   }
+  const complete = closed && count === 65160;
   const status: SourceStatus = {
     id: 'noaa-ovation',
     label: 'NOAA OVATION aurora model',
     provider: PROVIDER,
-    state: count === 65160 ? 'ok' : count > 10000 ? 'degraded' : 'unavailable',
-    dataTime: new Date(obs).toISOString(),
+    state: complete ? 'ok' : count > 10000 ? 'degraded' : 'unavailable',
+    dataTime: observationTime,
     fetchedAt,
-    notes: count === 65160 ? [] : [`Unexpected grid size (${count} points).`],
+    notes: complete ? [] : [`Unexpected grid (${count} points${closed ? '' : ', truncated'}).`],
   };
-  return {
-    observationTime: new Date(obs).toISOString(),
-    forecastTime: new Date(fc).toISOString(),
-    latStart: NORTH_LAT_START,
-    nLat,
-    nLon,
-    values,
-    status,
-  };
+  return { observationTime, forecastTime, latStart: NORTH_LAT_START, nLat, nLon, values, status };
 }
 
 export async function fetchOvation(opts: FetchOptions = {}): Promise<OvationGrid> {
-  const { text } = await fetchText(SWPC_URLS.ovation, { timeoutMs: 12000, ...opts });
-  return parseOvation(text, new Date().toISOString());
+  const res = await fetchWithRetry(SWPC_URLS.ovation, { timeoutMs: 12000, ...opts });
+  const bytes = await readBytes(res, SWPC_URLS.ovation);
+  return parseOvation(bytes, new Date().toISOString());
 }
 
 /* ------------------------------------------------------------------ Real-time solar wind */
@@ -138,9 +153,18 @@ export function mergeSolarWind(mag: RtswMag[], wind: RtswWind[], fetchedAt: stri
   const activeWind = wind.filter((r) => r && r.active === true && (r.overall_quality ?? 0) === 0);
   const source = activeMag[0]?.source ?? activeWind[0]?.source ?? null;
   const byMinute = new Map<string, SolarWindSample>();
-  const key = (tag: string) => noaaTime(tag).slice(0, 16);
+  // A malformed row is skipped rather than aborting the whole feed.
+  const key = (tag: unknown): string | null => {
+    if (typeof tag !== 'string') return null;
+    try {
+      return noaaTime(tag).slice(0, 16);
+    } catch {
+      return null;
+    }
+  };
   for (const r of activeMag) {
     const k = key(r.time_tag);
+    if (!k) continue;
     const s = byMinute.get(k) ?? { time: `${k}:00.000Z` };
     s.bt = finiteOrNull(r.bt);
     s.bz = finiteOrNull(r.bz_gsm);
@@ -149,6 +173,7 @@ export function mergeSolarWind(mag: RtswMag[], wind: RtswWind[], fetchedAt: stri
   }
   for (const r of activeWind) {
     const k = key(r.time_tag);
+    if (!k) continue;
     const s = byMinute.get(k) ?? { time: `${k}:00.000Z` };
     s.speed = finiteOrNull(r.proton_speed);
     s.density = finiteOrNull(r.proton_density);
@@ -178,11 +203,13 @@ export function mergeSolarWind(mag: RtswMag[], wind: RtswWind[], fetchedAt: stri
 
 export async function fetchSolarWind(opts: FetchOptions = {}): Promise<SolarWindData> {
   // Files are newest-first and interleave 3 spacecraft; ~350 kB ≈ the latest 3 hours.
-  const [mag, wind] = await Promise.all([
+  // Either feed may fail on its own; partial data are reported as degraded, not lost.
+  const [mag, wind] = await Promise.allSettled([
     fetchJsonArrayHead<RtswMag>(SWPC_URLS.rtswMag, 320_000, opts),
     fetchJsonArrayHead<RtswWind>(SWPC_URLS.rtswWind, 520_000, opts),
   ]);
-  return mergeSolarWind(mag, wind, new Date().toISOString());
+  if (mag.status === 'rejected' && wind.status === 'rejected') throw mag.reason;
+  return mergeSolarWind(mag.status === 'fulfilled' ? mag.value : [], wind.status === 'fulfilled' ? wind.value : [], new Date().toISOString());
 }
 
 /* ------------------------------------------------------------------ Kp */
@@ -200,17 +227,32 @@ interface Kp1mRow {
 export function parseKp(forecast: KpForecastRow[], oneMinute: Kp1mRow[] | null, fetchedAt: string): KpData {
   const blocks: KpPoint[] = [];
   for (const r of forecast) {
-    const kp = finiteOrNull(r.kp);
+    const kp = finiteOrNull(r?.kp);
     if (kp === null || typeof r.time_tag !== 'string') continue;
-    const time = noaaTime(r.time_tag);
+    let time: string;
+    try {
+      time = noaaTime(r.time_tag);
+    } catch {
+      continue;
+    }
     let kind: KpPoint['kind'] = r.observed === 'observed' ? 'observed' : r.observed === 'estimated' ? 'estimated' : 'predicted';
     // NOAA labels all of today's unobserved blocks "estimated"; a block that has not started yet is a prediction.
     if (kind === 'estimated' && Date.parse(time) > Date.parse(fetchedAt)) kind = 'predicted';
     blocks.push({ time, kp, kind });
   }
   blocks.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-  const last = oneMinute && oneMinute.length ? oneMinute[oneMinute.length - 1] : null;
-  const estimatedNow = last && finiteOrNull(last.estimated_kp) !== null ? { time: noaaTime(last.time_tag), kp: last.estimated_kp } : null;
+  // Latest valid 1-minute estimate (scan backwards past malformed rows).
+  let estimatedNow: { time: string; kp: number } | null = null;
+  for (let i = (oneMinute?.length ?? 0) - 1; i >= 0 && !estimatedNow; i--) {
+    const r = oneMinute![i];
+    const kp = finiteOrNull(r?.estimated_kp);
+    if (kp === null || typeof r?.time_tag !== 'string') continue;
+    try {
+      estimatedNow = { time: noaaTime(r.time_tag), kp };
+    } catch {
+      /* skip malformed row */
+    }
+  }
   const lastPredicted = blocks.filter((b) => b.kind === 'predicted').at(-1);
   return {
     blocks,

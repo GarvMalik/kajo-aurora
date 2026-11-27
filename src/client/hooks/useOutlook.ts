@@ -39,7 +39,15 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
     };
   }, [sw.data, ov.data]);
 
-  const weather = wx.data?.data.weather ?? null;
+  // Defence in depth: only use a weather response that belongs to this place (the server
+  // rounds to 0.05°, the client to 0.01°), and never placeholder data from another key.
+  const wxForPlace =
+    !!place &&
+    !!wx.data &&
+    !wx.isPlaceholderData &&
+    Math.abs(wx.data.data.location.lat - place.lat) <= 0.06 &&
+    Math.abs(wx.data.data.location.lon - place.lon) <= 0.06;
+  const weather = wxForPlace ? (wx.data?.data.weather ?? null) : null;
 
   const sources = useMemo<SourceStatus[]>(() => {
     const list: SourceStatus[] = [];
@@ -52,7 +60,7 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
   // A source counts as "still loading" only until its first attempt settles: if it fails,
   // we show the outlook without it (clearly labelled) while retries continue in the background.
   const waiting = (q: { isPending: boolean; failureCount: number }) => q.isPending && q.failureCount === 0;
-  const stillLoading = waiting(sw) || waiting(ov) || (!!place && waiting(wx));
+  const stillLoading = waiting(sw) || waiting(ov) || (!!place && (waiting(wx) || (wx.isFetching && !wxForPlace && wx.failureCount === 0)));
 
   // Recompute once per minute (now is minute-granular) or when data changes.
   const minute = Math.floor(now.getTime() / 60_000);
@@ -67,7 +75,7 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
     return buildNightOutlook({ place, now: new Date(minute * 60_000), spaceWeather, weather, sources, nightFrom: from });
   }, [opts.tomorrow, outlook, place, spaceWeather, weather, sources, minute]);
 
-  const received = [sw.data?.receivedAt, ov.data?.receivedAt, wx.data?.receivedAt].filter((x): x is number => typeof x === 'number');
+  const received = [sw.data?.receivedAt, ov.data?.receivedAt, wxForPlace ? wx.data?.receivedAt : undefined].filter((x): x is number => typeof x === 'number');
   const errors = [sw.error, ov.error, wx.error].filter(Boolean).map((e) => (e instanceof Error ? e.message : String(e)));
 
   return {
@@ -77,7 +85,7 @@ export function useOutlook(place: Place | null, now: Date, opts: { tomorrow?: bo
     weather,
     sources,
     loading: stillLoading && !outlook,
-    offline: !!(sw.data?.offline || ov.data?.offline || wx.data?.offline),
+    offline: !!(sw.data?.offline || ov.data?.offline || (wxForPlace && wx.data?.offline)),
     receivedAt: received.length ? Math.min(...received) : null,
     refetch: () => {
       void sw.refetch();

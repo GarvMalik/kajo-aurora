@@ -31,7 +31,7 @@
   --c-slate: #7d8ba5;
 
   /* Outlook categories (very low → highly promising) */
-  --cat-0: #4d5973;
+  --cat-0: #5b6a87;
   --cat-1: #6f81a1;
   --cat-2: #92c9ef;
   --cat-3: #86dcc0;
@@ -109,39 +109,45 @@
 
 /* Night-vision mode: a deep-red palette that preserves dark adaptation outdoors. */
 :root[data-night-vision='true'] {
+  /* Contrast verified: text ≥ 8.3:1, text-2 ≥ 6.4:1, text-3 ≥ 4.9:1 on every surface;
+     category and chart colours ≥ 3:1 (WCAG 1.4.11). No blue, green or white light. */
   --c-bg: #0a0000;
   --c-bg-2: #0f0101;
   --c-surface: #160202;
   --c-surface-2: #1e0303;
   --c-surface-3: #270404;
-  --c-line: rgba(255, 60, 60, 0.16);
-  --c-line-2: rgba(255, 60, 60, 0.26);
-  --c-text: #ff6b5e;
-  --c-text-2: #e0544a;
-  --c-text-3: #c4463e;
-  --c-focus: #ff8a7f;
-  --c-aurora: #ff7a6b;
-  --c-aurora-2: #e85f52;
-  --c-ice: #e05a4f;
-  --c-violet: #d1574c;
-  --c-amber: #ff8f6b;
-  --c-rose: #ff5c5c;
-  --c-slate: #a8443c;
-  --cat-0: #4a1210;
-  --cat-1: #7a1e19;
-  --cat-2: #b02c24;
-  --cat-3: #d9443a;
-  --cat-4: #ff6b5e;
-  --cat-bright: #c4463e;
-  --viz-cloud: #a8443c;
-  --viz-cloud-low: #c94d43;
-  --viz-cloud-mid: #9b3a33;
-  --viz-cloud-high: #6e2722;
-  --viz-activity: #ff6b5e;
+  --c-overlay: rgba(8, 0, 0, 0.78);
+  --c-line: rgba(255, 60, 60, 0.18);
+  --c-line-2: rgba(255, 70, 60, 0.3);
+  --c-text: #ff8a7d;
+  --c-text-2: #f26b60;
+  --c-text-3: #dc5449;
+  --c-focus: #ff9a8e;
+  --c-aurora: #ff8a7d;
+  --c-aurora-2: #f06d60;
+  --c-ice: #f06d60;
+  --c-violet: #e85f53;
+  --c-amber: #ff9b7d;
+  --c-rose: #ff6b6b;
+  --c-slate: #c94a3f;
+  --cat-0: #b03c33;
+  --cat-1: #c94a3f;
+  --cat-2: #df5a4e;
+  --cat-3: #f06d60;
+  --cat-4: #ff8a7d;
+  --cat-bright: #c94a3f;
+  --viz-cloud: #c94a3f;
+  --viz-cloud-low: #df5a4e;
+  --viz-cloud-mid: #c94a3f;
+  --viz-cloud-high: #b03c33;
+  --viz-activity: #ff8a7d;
+  --viz-dark: #050000;
   --viz-twilight: #3a0a08;
   --viz-day: #5a120e;
-  --viz-moon: #ff8f80;
-  --viz-grid: rgba(255, 80, 80, 0.1);
+  --viz-moon: #ff9a8e;
+  --viz-grid: rgba(255, 80, 80, 0.12);
+  --shadow-1: none;
+  --shadow-2: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -149,5 +155,6 @@
     --dur-1: 0ms;
     --dur-2: 0ms;
     --dur-3: 0ms;
+    --dur-ambient: 0ms;
   }
 }

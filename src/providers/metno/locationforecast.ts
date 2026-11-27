@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GeoPoint, SourceStatus, WeatherModelSeries } from '../../engine/types.ts';
-import { fetchWithRetry, UpstreamError, type FetchOptions } from '../http.ts';
+import { fetchWithRetry, readText, UpstreamError, type FetchOptions } from '../http.ts';
 
 /**
  * MET Norway Locationforecast 2.0 ("complete"). For the Nordic region it is based on the
@@ -101,5 +101,11 @@ export async function fetchLocationforecast(p: GeoPoint, userAgent: string, opts
   // MET Norway rejects more than 4 decimals.
   const url = `${METNO_URL}?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}`;
   const res = await fetchWithRetry(url, { timeoutMs: 8000, ...opts, headers: { 'User-Agent': userAgent, ...(opts.headers ?? {}) } });
-  return parseLocationforecast(await res.json(), new Date().toISOString());
+  let json: unknown;
+  try {
+    json = JSON.parse(await readText(res, url));
+  } catch (e) {
+    throw e instanceof UpstreamError ? e : new UpstreamError('MET Norway: invalid JSON', res.status, url);
+  }
+  return parseLocationforecast(json, new Date().toISOString());
 }

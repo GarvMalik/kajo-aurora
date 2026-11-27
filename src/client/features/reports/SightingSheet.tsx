@@ -1,55 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context.ts';
-import { Sheet, Notice } from '../../components/ui.tsx';
+import { Sheet, Notice, Segmented } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { roundCoord } from '../../../engine/geo/geo.ts';
 import { REPORT_COORD_STEP } from '../../../shared/api.ts';
 import { sightings, usePreferences, type Sighting } from '../../state/store.ts';
 import { formatHM } from '../../../engine/time.ts';
 
+const INTENSITY = ['faint', 'weak', 'moderate', 'bright', 'very bright'];
+
 export function SightingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { place, now } = useApp();
   const prefs = usePreferences();
-  const [saw, setSaw] = useState<boolean>(true);
+  const [saw, setSaw] = useState<'yes' | 'no'>('yes');
   const [visibility, setVisibility] = useState<'naked-eye' | 'camera-only'>('naked-eye');
   const [intensity, setIntensity] = useState(3);
   const [minutesAgo, setMinutesAgo] = useState(0);
   const [attachLocation, setAttachLocation] = useState(true);
   const [share, setShare] = useState(prefs.shareReports);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ text: string; tone: 'info' | 'warning' } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const clearTimer = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  // Fresh form every time the sheet opens; cancel any pending auto-close.
+  useEffect(() => {
+    if (open) {
+      clearTimer();
+      setSaw('yes');
+      setVisibility('naked-eye');
+      setIntensity(3);
+      setMinutesAgo(0);
+      setAttachLocation(true);
+      setShare(prefs.shareReports);
+      setStatus(null);
+      setSubmitting(false);
+    }
+    return clearTimer;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const close = () => {
+    clearTimer();
+    onClose();
+  };
 
   const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    const seen = saw === 'yes';
     const observedAt = new Date(now.getTime() - minutesAgo * 60_000).toISOString();
     const lat = attachLocation ? roundCoord(place.lat, REPORT_COORD_STEP) : undefined;
     const lon = attachLocation ? roundCoord(place.lon, REPORT_COORD_STEP) : undefined;
     const item: Sighting = {
       id: crypto.randomUUID(),
       observedAt,
-      saw,
-      visibility: saw ? visibility : 'none',
-      intensity: saw ? intensity : undefined,
+      saw: seen,
+      visibility: seen ? visibility : 'none',
+      intensity: seen ? intensity : undefined,
       placeName: attachLocation ? place.name : undefined,
       lat,
       lon,
       shared: false,
     };
+    let shareFailed: string | null = null;
     if (share) {
       try {
-        await api.postReport({ observedAt, saw, visibility: item.visibility, intensity: item.intensity, lat, lon });
+        await api.postReport({ observedAt, saw: seen, visibility: item.visibility, intensity: item.intensity, lat, lon });
         item.shared = true;
       } catch (e) {
-        setStatus(`Saved on this device only: ${e instanceof Error ? e.message : 'sharing failed'}.`);
+        shareFailed = e instanceof Error ? e.message : 'sharing failed';
       }
     }
     sightings.set((s) => ({ items: [item, ...s.items].slice(0, 500) }));
-    if (!share || item.shared) {
-      setStatus(item.shared ? 'Saved and shared anonymously. Thank you!' : 'Saved on this device.');
+    if (shareFailed) {
+      // Keep the sheet open so the user sees why sharing failed.
+      setStatus({ text: `Saved on this device only — sharing failed: ${shareFailed}.`, tone: 'warning' });
+      setSubmitting(false);
+      return;
     }
-    window.setTimeout(onClose, 1200);
+    setStatus({ text: item.shared ? 'Saved and shared anonymously. Thank you!' : 'Saved on this device.', tone: 'info' });
+    closeTimer.current = window.setTimeout(close, 1400);
   };
 
   return (
-    <Sheet open={open} onClose={() => { setStatus(null); onClose(); }} title="Log a sighting">
+    <Sheet open={open} onClose={close} title="Log a sighting">
       <form
         className="stack"
         onSubmit={(e) => {
@@ -57,31 +98,60 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
           void submit();
         }}
       >
-        <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="eyebrow">Did you see aurora?</legend>
-          <div className="segmented" role="radiogroup">
-            <button type="button" aria-pressed={saw} onClick={() => setSaw(true)}>Yes, I saw it</button>
-            <button type="button" aria-pressed={!saw} onClick={() => setSaw(false)}>I looked — nothing</button>
-          </div>
-        </fieldset>
-        {saw ? (
+        <div className="stack-sm">
+          <span className="eyebrow">
+            Did you see aurora?
+          </span>
+          <Segmented
+            label="Did you see aurora?"
+            value={saw}
+            onChange={setSaw}
+            options={[
+              { value: 'yes', label: 'Yes, I saw it' },
+              { value: 'no', label: 'I looked — nothing' },
+            ]}
+          />
+        </div>
+        {saw === 'yes' ? (
           <>
-            <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="eyebrow">How was it visible?</legend>
-              <div className="segmented">
-                <button type="button" aria-pressed={visibility === 'naked-eye'} onClick={() => setVisibility('naked-eye')}>Naked eye</button>
-                <button type="button" aria-pressed={visibility === 'camera-only'} onClick={() => setVisibility('camera-only')}>Only on camera</button>
-              </div>
-            </fieldset>
+            <div className="stack-sm">
+              <span className="eyebrow">How was it visible?</span>
+              <Segmented
+                label="How was it visible?"
+                value={visibility}
+                onChange={setVisibility}
+                options={[
+                  { value: 'naked-eye', label: 'Naked eye' },
+                  { value: 'camera-only', label: 'Only on camera' },
+                ]}
+              />
+            </div>
             <div className="field">
-              <label htmlFor="intensity">Perceived intensity: {['faint', 'weak', 'moderate', 'bright', 'very bright'][intensity - 1]}</label>
-              <input id="intensity" type="range" min={1} max={5} value={intensity} onChange={(e) => setIntensity(Number(e.target.value))} />
+              <label htmlFor="intensity">Perceived intensity: {INTENSITY[intensity - 1]}</label>
+              <input
+                id="intensity"
+                type="range"
+                min={1}
+                max={5}
+                value={intensity}
+                aria-valuetext={INTENSITY[intensity - 1]}
+                onChange={(e) => setIntensity(Number(e.target.value))}
+              />
             </div>
           </>
         ) : null}
         <div className="field">
           <label htmlFor="when">When: {formatHM(new Date(now.getTime() - minutesAgo * 60_000), place.timezone)}</label>
-          <input id="when" type="range" min={0} max={360} step={10} value={minutesAgo} onChange={(e) => setMinutesAgo(Number(e.target.value))} />
+          <input
+            id="when"
+            type="range"
+            min={0}
+            max={360}
+            step={10}
+            value={minutesAgo}
+            aria-valuetext={minutesAgo === 0 ? 'now' : `${minutesAgo} minutes ago`}
+            onChange={(e) => setMinutesAgo(Number(e.target.value))}
+          />
         </div>
         <label className="switch">
           <span className="switch__text">
@@ -97,8 +167,14 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
           </span>
           <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
         </label>
-        {status ? <Notice>{status}</Notice> : null}
-        <button type="submit" className="btn btn--primary">Save</button>
+        {status ? (
+          <Notice tone={status.tone} live>
+            {status.text}
+          </Notice>
+        ) : null}
+        <button type="submit" className="btn btn--primary" disabled={submitting} aria-busy={submitting}>
+          {submitting ? 'Saving…' : 'Save'}
+        </button>
       </form>
     </Sheet>
   );

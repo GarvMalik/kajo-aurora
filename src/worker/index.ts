@@ -2,6 +2,7 @@ import { cloudGridRoute, geocodeRoute, healthRoute, ovationRoute, spaceWeatherRo
 import { getReports, postReport } from './reports.ts';
 import { runArchive } from './archive.ts';
 import { errorJson, rateLimit, type Env } from './support.ts';
+import { redact } from '../providers/http.ts';
 
 /**
  * Kajo Worker: serves the static app (via the ASSETS binding) and a small JSON API that
@@ -40,7 +41,7 @@ export default {
       }
       return errorJson(404, 'Not found.');
     } catch (e) {
-      console.error('API error', url.pathname, e);
+      console.error('API error', url.pathname, e instanceof Error ? redact(`${e.name}: ${e.message}`) : 'unknown');
       return errorJson(500, 'Internal error.');
     }
   },
@@ -49,7 +50,7 @@ export default {
     ctx.waitUntil(
       runArchive(env, new Date(controller.scheduledTime))
         .then((msg) => console.log('archive:', msg))
-        .catch((e) => console.error('archive failed', e)),
+        .catch((e) => console.error('archive failed', e instanceof Error ? redact(e.message) : 'unknown')),
     );
   },
 } satisfies ExportedHandler<Env>;

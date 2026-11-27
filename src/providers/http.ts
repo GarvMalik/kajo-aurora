@@ -3,15 +3,29 @@
  * with jittered backoff, and partial (streamed) reads of very large JSON arrays.
  */
 
+const SENSITIVE_PARAMS = /([?&](?:apikey|api_key|key|token|access_token)=)[^&#\s]*/gi;
+
+/** Remove credentials from URLs and messages before they can reach logs or clients. */
+export function redact(text: string): string {
+  return text.replace(SENSITIVE_PARAMS, '$1REDACTED');
+}
+
 export class UpstreamError extends Error {
-  constructor(
-    message: string,
-    readonly status: number | null,
-    readonly url: string,
-  ) {
-    super(message);
+  readonly status: number | null;
+  /** Upstream URL with credentials redacted. */
+  readonly url: string;
+  constructor(message: string, status: number | null, url: string) {
+    super(redact(message));
     this.name = 'UpstreamError';
+    this.status = status;
+    this.url = redact(url);
   }
+}
+
+/** A message that is safe to show to clients: never contains URLs or credentials. */
+export function publicErrorMessage(e: unknown): string {
+  if (e instanceof UpstreamError) return e.message;
+  return 'Provider unreachable or returned invalid data.';
 }
 
 export interface FetchOptions {
@@ -24,15 +38,25 @@ export interface FetchOptions {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Fetch with timeout and bounded retries. The timeout also covers reading the body: the
+ * returned Response's body is tied to the same AbortController, and the timer is cleared
+ * only when the caller finishes reading (see readText / readJson) or the timer fires.
+ */
 export async function fetchWithRetry(url: string, opts: FetchOptions = {}): Promise<Response> {
   const { timeoutMs = 8000, retries = 1, headers = {}, fetchImpl = fetch } = opts;
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
+    let keepTimer = false;
     try {
       const res = await fetchImpl(url, { headers: { Accept: 'application/json, text/xml;q=0.9, */*;q=0.5', ...headers }, signal: ac.signal });
-      if (res.ok) return res;
+      if (res.ok) {
+        keepTimer = true;
+        TIMERS.set(res, timer);
+        return res;
+      }
       // Retry only transient errors.
       if (res.status === 429 || res.status >= 500) {
         lastErr = new UpstreamError(`HTTP ${res.status}`, res.status, url);
@@ -43,18 +67,49 @@ export async function fetchWithRetry(url: string, opts: FetchOptions = {}): Prom
       }
     } catch (e) {
       if (e instanceof UpstreamError && e.status !== null && e.status < 500 && e.status !== 429) throw e;
-      lastErr = e instanceof Error && e.name === 'AbortError' ? new UpstreamError(`Timed out after ${timeoutMs} ms`, null, url) : e;
+      lastErr =
+        e instanceof Error && e.name === 'AbortError'
+          ? new UpstreamError(`Timed out after ${timeoutMs} ms`, null, url)
+          : e instanceof UpstreamError
+            ? e
+            : new UpstreamError('Network error', null, url);
     } finally {
-      clearTimeout(timer);
+      if (!keepTimer) clearTimeout(timer);
     }
     if (attempt < retries) await sleep(250 * 2 ** attempt + Math.random() * 200);
   }
-  throw lastErr instanceof Error ? lastErr : new UpstreamError(String(lastErr), null, url);
+  throw lastErr instanceof UpstreamError ? lastErr : new UpstreamError('Network error', null, url);
+}
+
+const TIMERS = new WeakMap<Response, ReturnType<typeof setTimeout>>();
+
+/** Read the body as bytes under the same timeout as the request, then release the timer. */
+export async function readBytes(res: Response, url: string): Promise<Uint8Array> {
+  try {
+    return new Uint8Array(await res.arrayBuffer());
+  } catch (e) {
+    throw new UpstreamError(e instanceof Error && e.name === 'AbortError' ? 'Timed out while reading the response' : 'Response body could not be read', res.status, url);
+  } finally {
+    const t = TIMERS.get(res);
+    if (t !== undefined) clearTimeout(t);
+  }
+}
+
+/** Read the body as text under the same timeout as the request, then release the timer. */
+export async function readText(res: Response, url: string): Promise<string> {
+  try {
+    return await res.text();
+  } catch (e) {
+    throw new UpstreamError(e instanceof Error && e.name === 'AbortError' ? 'Timed out while reading the response' : 'Response body could not be read', res.status, url);
+  } finally {
+    const t = TIMERS.get(res);
+    if (t !== undefined) clearTimeout(t);
+  }
 }
 
 export async function fetchJson<T = unknown>(url: string, opts: FetchOptions = {}): Promise<T> {
   const res = await fetchWithRetry(url, opts);
-  const text = await res.text();
+  const text = await readText(res, url);
   try {
     return JSON.parse(text) as T;
   } catch {
@@ -64,7 +119,7 @@ export async function fetchJson<T = unknown>(url: string, opts: FetchOptions = {
 
 export async function fetchText(url: string, opts: FetchOptions = {}): Promise<{ text: string; headers: Headers }> {
   const res = await fetchWithRetry(url, opts);
-  return { text: await res.text(), headers: res.headers };
+  return { text: await readText(res, url), headers: res.headers };
 }
 
 /**
@@ -75,19 +130,26 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<{
  */
 export async function fetchJsonArrayHead<T = unknown>(url: string, maxBytes: number, opts: FetchOptions = {}): Promise<T[]> {
   const res = await fetchWithRetry(url, opts);
-  if (!res.body) return JSON.parse(await res.text()) as T[];
+  if (!res.body) return JSON.parse(await readText(res, url)) as T[];
+  const timer = TIMERS.get(res);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   let done = false;
-  while (total < maxBytes) {
-    const r = await reader.read();
-    if (r.done) {
-      done = true;
-      break;
+  try {
+    while (total < maxBytes) {
+      const r = await reader.read();
+      if (r.done) {
+        done = true;
+        break;
+      }
+      chunks.push(r.value);
+      total += r.value.byteLength;
     }
-    chunks.push(r.value);
-    total += r.value.byteLength;
+  } catch (e) {
+    throw new UpstreamError(e instanceof Error && e.name === 'AbortError' ? 'Timed out while reading the response' : 'Response body could not be read', res.status, url);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
   if (!done) await reader.cancel().catch(() => undefined);
   const buf = new Uint8Array(total);
