@@ -132,7 +132,6 @@ function NightSummary({ o }: { o: NightOutlook }) {
     <div className="grid-2">
       <Card headingLevel={2} title={o.headline}>
         <div className="row wrap">
-          <Pill>{RECOMMENDATION_LABEL[o.recommendation]}</Pill>
           <ConfidenceBadge level={o.confidence} />
         </div>
         <p className="muted mt-3">

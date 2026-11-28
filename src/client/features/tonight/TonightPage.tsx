@@ -149,14 +149,18 @@ function Hero({ outlook, now, onLogSighting }: { outlook: NightOutlook; now: Dat
   const tone = RECOMMENDATION_TONE[outlook.recommendation];
   const best = outlook.bestWindow;
   const cat = outlook.probability.kind === 'category' ? outlook.probability.category : 'unknown';
+  const badgeLabel = RECOMMENDATION_LABEL[outlook.recommendation];
+  const showBadge = !outlook.headline.toLowerCase().includes(badgeLabel.toLowerCase());
   return (
     <section className="hero" data-tone={tone} aria-labelledby="hero-title">
       <div className="hero__glow" aria-hidden="true" />
       <div className="hero__inner">
         <span className="eyebrow">Tonight · {formatDay(now, tz)}</span>
-        <div className="hero__badge" data-tone={tone}>
-          {RECOMMENDATION_LABEL[outlook.recommendation]}
-        </div>
+        {showBadge ? (
+          <div className="hero__badge" data-tone={tone}>
+            {badgeLabel}
+          </div>
+        ) : null}
         <h1 id="hero-title" className="hero__title" aria-live="polite">
           {outlook.headline}
         </h1>
