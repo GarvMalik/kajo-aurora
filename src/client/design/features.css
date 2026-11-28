@@ -180,7 +180,6 @@
   display: grid;
   gap: var(--gap-related);
   grid-template-columns: 1fr;
-  margin: 0;
   align-items: stretch;
 }
 
@@ -621,10 +620,6 @@ button.strip__col {
   color: var(--c-text);
   background: var(--c-surface-3);
   font-weight: 700;
-}
-
-.hour-detail {
-  margin-top: 0;
 }
 
 .hour-detail__value {
@@ -1355,10 +1350,6 @@ button.strip__col {
 }
 
 /* ================================================================== Tonight spacing */
-.tonight .night-card {
-  margin-top: 0;
-}
-
 .tonight__grid {
   align-items: stretch;
 }
@@ -1368,7 +1359,6 @@ button.strip__col {
 }
 
 .tonight__disclosures {
-  margin-top: 0;
   display: grid;
   gap: var(--s-2);
 }
@@ -1376,10 +1366,6 @@ button.strip__col {
 @media (max-width: 719px) {
   .dim {
     min-height: 0;
-    padding: var(--s-3) var(--s-4);
-  }
-  .dim__label {
-    font-size: var(--fs-lg);
   }
 }
 
@@ -1435,7 +1421,6 @@ button.strip__col {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
-  margin-top: 0;
 }
 
 .weather-toolbar {
@@ -1551,7 +1536,7 @@ button.strip__col {
 /* Compare: ranked cards on phones, full table from 720 px (UX-6). */
 .compare-cards {
   list-style: none;
-  margin: var(--s-4) 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: var(--s-2);

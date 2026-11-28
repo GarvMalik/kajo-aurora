@@ -227,14 +227,13 @@ p.muted {
   max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--s-4) var(--s-4) var(--s-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
 }
 
-.page > * + * {
-  margin-top: var(--gap-section);
-}
-
-.page > dialog {
-  margin-top: 0;
+.page > * {
+  min-width: 0;
 }
 
 @media (min-width: 900px) {

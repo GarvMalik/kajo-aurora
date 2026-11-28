@@ -68,10 +68,6 @@
   font-weight: 500;
 }
 
-.section {
-  margin-top: 0;
-}
-
 .section__head {
   display: flex;
   align-items: flex-start;

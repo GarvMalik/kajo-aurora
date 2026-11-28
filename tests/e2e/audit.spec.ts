@@ -341,4 +341,25 @@ test.describe('Audit v3 — flow and cognitive load', () => {
     const cols = page.locator('button.strip__col');
     expect(await cols.count()).toBeGreaterThanOrEqual(8);
   });
+
+  for (const path of ['/', '/forecast', '/weather', '/science', '/compare', '/settings', '/guide']) {
+    test(`section spacing is consistent (40px desktop / 32px mobile) on ${path} (v5 D3)`, async ({ page, isMobile }) => {
+      await setup(page);
+      await page.goto(path);
+      await page.waitForTimeout(1000);
+      const gaps = await page.evaluate(() => {
+        const container = document.querySelector('main .page');
+        if (!container) return [];
+        const visible = Array.from(container.children).filter((el) => {
+          if (el.tagName === 'DIALOG') return false;
+          const cs = getComputedStyle(el);
+          return cs.display !== 'none' && el.getBoundingClientRect().height > 0;
+        });
+        return visible.slice(1).map((el, i) => Math.round(el.getBoundingClientRect().top - visible[i]!.getBoundingClientRect().bottom));
+      });
+      const expected = isMobile ? 32 : 40;
+      expect(gaps.length).toBeGreaterThan(0);
+      for (const g of gaps) expect(g).toBe(expected);
+    });
+  }
 });
