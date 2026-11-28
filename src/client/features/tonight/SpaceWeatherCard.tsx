@@ -59,22 +59,22 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
     <div className="sw-grid">
       <Card className="card--metric" eyebrow={summary.source ? `Solar wind (${summary.source})` : 'Solar wind'} title={verdict}>
         <Sparkline values={samples.map((s) => s.bz ?? null)} zero southwardHint label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
-        <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
+        <p className="muted mt-2">
           {summary.summary}
         </p>
-        <div className="row wrap" style={{ marginTop: 'var(--s-3)', gap: 'var(--s-2)' }}>
+        <div className="row wrap row--tight mt-3">
           <Pill>Bz {summary.bz30 === null ? '—' : `${summary.bz30 > 0 ? '+' : ''}${summary.bz30.toFixed(1)} nT`}</Pill>
           <Pill>{summary.speed === null ? '—' : `${Math.round(summary.speed)} km/s`}</Pill>
           <Pill>{summary.density === null ? '—' : `${summary.density.toFixed(1)} p/cm³`}</Pill>
           {summary.state !== 'ok' ? <Pill tone="warning" icon="alert">{summary.state === 'stale' ? 'stale' : 'missing'}</Pill> : null}
         </div>
-        <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
+        <p className="t-meta card__footer">
           Measured at L1, ~1.5 million km upstream — {summary.latestTime ? `latest ${ago(summary.latestTime, now)}` : 'no recent data'}. Reaches Earth in roughly 30–90 minutes.
         </p>
       </Card>
 
       <Card className="card--metric" eyebrow="Planetary Kp (NOAA)" title={kp ? `Kp ${kp.kp.toFixed(1)}` : 'Unavailable'}>
-        <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+        <p className="muted">
           {kp
             ? kp.kp >= 5
               ? 'Geomagnetic storm conditions.'
@@ -88,7 +88,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
             : 'Kp data could not be retrieved.'}{' '}
           Kp is a global 3-hour index; it is only a rough guide for any single place.
         </p>
-        <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
+        <p className="t-meta card__footer">
           {kp?.source === 'estimated-1m' ? 'NOAA 1-minute estimate (60-min peak).' : kp ? 'Latest 3-hour Kp block.' : ''}
         </p>
       </Card>
@@ -122,17 +122,17 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
         ) : (
           <p className="subtle">FMI magnetometer data unavailable.</p>
         )}
-        <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
+        <p className="t-meta card__footer">
           Hourly range of the north component (nT). The tick marks FMI’s empirical threshold above which aurora is usually seen near the station.
         </p>
       </Card>
 
       {alerts.length ? (
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div className="sw-grid__full">
           <Notice tone="info" icon="bell">
             <strong>NOAA notices (last 48 h):</strong>{' '}
             {alerts.slice(0, 3).map((a) => (
-              <span key={a.productId + a.issued} style={{ display: 'block' }}>
+              <span key={a.productId + a.issued} className="sw-alert-line">
                 {formatDayHM(a.issued, place.timezone)} — {a.title}
               </span>
             ))}

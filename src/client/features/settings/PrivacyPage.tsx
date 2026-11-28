@@ -6,7 +6,7 @@ export function PrivacyPage() {
         <h1 className="page-title">What Kajo does with your data</h1>
         <p className="page-intro">Short version: as little as possible, and nothing hidden.</p>
       </div>
-      <div className="prose" style={{ marginTop: 'var(--s-6)' }}>
+      <div className="prose">
         <h2>No accounts, no tracking</h2>
         <p>Kajo has no user accounts, no advertising, no analytics scripts and no tracking cookies. The app works without telling us who you are.</p>
         <h2>Your location</h2>

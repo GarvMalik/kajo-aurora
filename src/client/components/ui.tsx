@@ -17,7 +17,7 @@ export function Card({ title, eyebrow, action, children, className = '', as: As 
     <As className={`card ${className}`} {...rest}>
       {(title || eyebrow || action) && (
         <div className="card__head">
-          <div className="stack-sm" style={{ gap: 2 }}>
+          <div className="card__head-titles">
             {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
             {title ? <Heading level={headingLevel} className="card__title">{title}</Heading> : null}
           </div>
@@ -78,7 +78,7 @@ export function CategoryMeter({ category, label = true }: { category: HourCatego
   const rank = categoryRankOf(category);
   const aria = rank >= 0 ? `Outlook: ${categoryLabel(category)} (${rank + 1} of 5)` : `Outlook: ${categoryLabel(category)}`;
   return (
-    <div className="stack-sm" style={{ gap: 6 }}>
+    <div className="meter-wrap">
       <div className="meter" data-rank={rank} data-state={category === 'too-bright' ? 'bright' : undefined} role="img" aria-label={aria}>
         <i />
         <i />
@@ -86,7 +86,7 @@ export function CategoryMeter({ category, label = true }: { category: HourCatego
         <i />
         <i />
       </div>
-      {label ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{categoryLabel(category)}</span> : null}
+      {label ? <span className="t-meta">{categoryLabel(category)}</span> : null}
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function Notice({ tone = 'info', children, icon, live }: { tone?: 'info' 
 
 export function SourceChips({ sources, now }: { sources: SourceStatus[]; now: Date }) {
   return (
-    <ul className="sources" aria-label="Data sources and freshness" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+    <ul className="sources" aria-label="Data sources and freshness">
       {sources.map((s) => (
         <li key={s.id} className="source-chip" data-state={s.state} title={(s.notes ?? []).join(' ')}>
           <span className="dot" aria-hidden="true" />

@@ -67,17 +67,17 @@ export function TonightPage() {
           peakTime={outlook.bestWindow?.peak}
           onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)}
         />
-        <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Viewing chance</span>
+        <div className="legend legend--top">
+          <span className="legend__item"><span className="legend__swatch legend__swatch--cat4" />Viewing chance</span>
           <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Cloud cover</span>
           <span className="legend__item"><span className="legend__swatch legend__swatch--twilight" />Twilight</span>
           <span className="legend__item"><span className="legend__swatch legend__swatch--dark" />Dark sky</span>
           {outlook.bestWindow ? <span className="legend__item">★ Peak hour</span> : null}
         </div>
-        <p className="t-meta" style={{ marginTop: 'var(--s-2)' }}>Tap an hour for details.</p>
+        <p className="t-meta mt-2">Tap an hour for details.</p>
       </Card>
 
-      <div className="grid-2 tonight__grid" style={{ marginTop: 'var(--s-4)' }}>
+      <div className="grid-2 tonight__grid">
         <WhyCard outlook={outlook} />
         <div className="stack">
           <CloudGapCard compact />
@@ -120,18 +120,18 @@ export function TonightPage() {
               </span>
             }
           >
-            <div className="row wrap" style={{ justifyContent: 'space-between', marginBottom: 'var(--s-3)' }}>
+            <div className="row wrap row--between mb-3">
               {newest ? <span className="t-meta">Updated {ago(newest, now)}</span> : <span />}
               <Link to="/science" className="btn btn--sm">How we calculate this</Link>
             </div>
             <SourceChips sources={sources} now={now} />
             {outlook.staleInputsExcluded ? (
-              <div style={{ marginTop: 'var(--s-3)' }}>
+              <div className="mt-3">
                 <Notice tone="warning">Some inputs were outdated and were excluded from the current assessment.</Notice>
               </div>
             ) : null}
             {!weather ? null : weather.models.length === 0 ? (
-              <div style={{ marginTop: 'var(--s-3)' }}>
+              <div className="mt-3">
                 <Notice tone="warning">No weather model could be reached. Local sky conditions are unknown.</Notice>
               </div>
             ) : null}
@@ -213,7 +213,7 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
     <div className="dims" aria-label="The three dimensions of tonight's outlook" role="group">
       {items.map((it) => (
         <Link key={it.key} to={it.key === 'sky' ? '/weather' : '/forecast'} className="dim dim--link" data-level={it.dim.level}>
-          <div className="row" style={{ gap: 'var(--s-2)' }}>
+          <div className="row row--tight">
             <span className="dim__icon">
               <Icon name={dimensionIcon(it.key)} size={18} />
             </span>
@@ -223,14 +223,14 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
           <p className="dim__detail">{it.dim.detail}</p>
           {it.dim.later ? (
             <p className="dim__later">
-              <Icon name="arrowUp" size={14} style={{ transform: 'rotate(90deg)' }} />
+              <Icon name="arrowUp" size={14} className="dim__later-icon" />
               <span>
                 <strong>{it.dim.later.label}</strong> around {it.dim.later.timeLabel}{' '}
                 <span className="t-meta">({it.dim.later.confidence} confidence)</span>
               </span>
             </p>
           ) : null}
-          <div className="row" style={{ marginTop: 'auto', paddingTop: 'var(--s-2)', justifyContent: 'space-between' }} title={it.dim.source ? `Based on ${it.dim.source}` : undefined}>
+          <div className="dim__foot" title={it.dim.source ? `Based on ${it.dim.source}` : undefined}>
             <ConfidenceBadge level={it.dim.confidence} />
             <span className="visually-hidden">{it.help} Open {it.key === 'sky' ? 'the weather details' : 'the hourly forecast'}.</span>
             <Icon name="chevronRight" size={16} className="dim__chev" />
@@ -252,7 +252,7 @@ function WhyCard({ outlook }: { outlook: NightOutlook }) {
           </li>
         ))}
       </ul>
-      <div style={{ marginTop: 'var(--s-4)' }}>
+      <div className="mt-4">
         {outlook.changeFactors.length ? (
           <Disclosure summary="What could change this?" icon="refresh">
             <ul className="reason-list">
@@ -266,12 +266,12 @@ function WhyCard({ outlook }: { outlook: NightOutlook }) {
           </Disclosure>
         ) : null}
         <Disclosure summary="About the confidence rating" icon="info">
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+          <p className="muted">
             Confidence describes how reliable the inputs behind tonight’s conclusion are — data freshness, agreement between weather models, how far ahead
             we are forecasting and whether key measurements are missing. It is separate from how good the outlook is: a confident “not favourable” is common.
           </p>
           {outlook.confidenceReasons.length ? (
-            <ul className="reason-list" style={{ marginTop: 'var(--s-3)' }}>
+            <ul className="reason-list mt-3">
               {outlook.confidenceReasons.slice(0, 5).map((c, i) => (
                 <li key={i} className="reason" data-tone="neutral">
                   <Icon name="chevronRight" className="reason__icon" />
@@ -332,7 +332,7 @@ function ComfortCard({ outlook }: { outlook: NightOutlook }) {
             <span className="comfort__temp tabular">{temp(temperature)}</span>
             <span className="muted">Feels like {temp(feelsLike)}</span>
           </div>
-          <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
+          <div className="row wrap row--tight">
             {windText ? <Pill icon="wind">Wind {windText}</Pill> : null}
             {focus.sky.effectiveCloud !== null ? <Pill icon="cloud">{pct(focus.sky.effectiveCloud)} cloud</Pill> : null}
           </div>
@@ -346,7 +346,7 @@ function ComfortCard({ outlook }: { outlook: NightOutlook }) {
               ))}
             </ul>
           ) : null}
-          {sourceLine ? <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{sourceLine}</p> : null}
+          {sourceLine ? <p className="t-meta">{sourceLine}</p> : null}
         </div>
       )}
     </Card>

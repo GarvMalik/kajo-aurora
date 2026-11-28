@@ -8,6 +8,16 @@
   box-shadow: var(--shadow-1);
 }
 
+@media (min-width: 720px) {
+  .card {
+    padding: var(--s-6);
+  }
+}
+
+.card--compact {
+  padding: var(--s-4);
+}
+
 .card--flat {
   background: var(--c-surface);
   box-shadow: none;
@@ -24,7 +34,18 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--s-2) var(--s-3);
-  margin-bottom: var(--s-4);
+  margin-bottom: var(--s-3);
+}
+
+.card__head-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card__footer {
+  margin-top: auto;
+  padding-top: var(--s-4);
 }
 
 .card__title {
@@ -47,7 +68,7 @@
 }
 
 .section {
-  margin-top: var(--s-8);
+  margin-top: 0;
 }
 
 .section__head {
@@ -364,6 +385,18 @@
   border-top: 0;
 }
 
+@media (min-width: 720px) {
+  .card .disclosure {
+    margin-inline: calc(-1 * var(--s-6));
+  }
+  .card .disclosure > summary {
+    padding-inline: var(--s-6);
+  }
+  .card .disclosure > .disclosure__body {
+    padding: var(--s-3) var(--s-6) var(--s-4);
+  }
+}
+
 .sheet .card--flat {
   background: var(--c-surface-2);
 }
@@ -473,6 +506,23 @@
 .table td.table__action {
   padding-block: var(--s-1);
   width: 1%;
+}
+
+.table td.table__wrap {
+  white-space: normal;
+  min-width: 240px;
+}
+
+.meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sources {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .table tr:last-child th,
@@ -811,6 +861,10 @@ dialog.sheet[open] {
   color: var(--c-text-3);
 }
 
+.legend--top {
+  margin-top: var(--s-3);
+}
+
 .legend__item {
   display: inline-flex;
   align-items: center;
@@ -821,6 +875,23 @@ dialog.sheet[open] {
   width: 12px;
   height: 12px;
   border-radius: 3px;
+}
+
+.legend__swatch--cat4 {
+  background: var(--cat-4);
+}
+
+.legend__swatch--kp-low {
+  background: var(--c-ice);
+}
+
+.legend__swatch--kp-act {
+  background: var(--c-aurora);
+}
+
+.legend__swatch--kp-storm {
+  background: var(--c-amber);
+  border-top: 2px solid var(--c-text);
 }
 
 /* Outdoor use with gloves: comfortable 44 px targets on touch screens. */

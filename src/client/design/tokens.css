@@ -95,6 +95,10 @@
   --s-12: 3rem;
   --s-16: 4rem;
 
+  /* Page-level rhythm: two gaps only (16 px within groups, 32 px phone / 40 px desktop between groups). */
+  --gap-related: var(--s-4);
+  --gap-section: var(--s-8);
+
   /* Shape & depth */
   --r-xs: 6px;
   --r-sm: 10px;
@@ -173,6 +177,12 @@
   --viz-grid: rgba(255, 80, 80, 0.12);
   --shadow-1: none;
   --shadow-2: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
+}
+
+@media (min-width: 900px) {
+  :root {
+    --gap-section: var(--s-10);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

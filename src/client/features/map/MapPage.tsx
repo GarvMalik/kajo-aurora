@@ -469,7 +469,7 @@ export default function MapPage() {
         <div className="map-page__map" ref={container} role="application" aria-label="Map of aurora activity and cloud cover. Click to inspect a location." />
         {picked ? (
           <div className="map-pick-overlay" role="region" aria-label="Selected point" aria-live="polite">
-            <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
+            <div className="stack-xs">
               <span className="eyebrow">Selected point</span>
               <span className="tabular">{formatCoords(picked.lat, picked.lon)}</span>
             </div>
@@ -485,7 +485,7 @@ export default function MapPage() {
                 <Icon name="pin" size={14} /> Show forecast here
               </button>
             ) : (
-              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>Outside the supported area</span>
+              <span className="t-meta">Outside the supported area</span>
             )}
             <button type="button" className="btn btn--ghost btn--icon" aria-label="Clear selected point" onClick={() => setPicked(null)}>
               <Icon name="close" size={18} />

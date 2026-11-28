@@ -68,48 +68,50 @@ export function ForecastPage() {
         </p>
       </div>
 
-      <div className="row wrap" style={{ marginTop: 'var(--s-5)' }}>
-        <div className="segmented" role="group" aria-label="Choose night">
-          <button type="button" aria-pressed={night === 'tonight'} onClick={() => setNight('tonight')}>Tonight</button>
-          <button type="button" aria-pressed={night === 'tomorrow'} onClick={() => setNight('tomorrow')}>Tomorrow night</button>
-        </div>
-        {night === 'tomorrow' ? <Pill tone="warning" icon="clock">Longer-range: lower confidence</Pill> : null}
-        {o?.bestWindow && o.hours.some((h) => h.time === o.bestWindow!.peak) && selTime !== o.bestWindow.peak ? (
-          <button type="button" className="btn btn--sm" onClick={() => setSelTime(o.bestWindow!.peak)}>
-            <Icon name="sparkle" size={16} /> Jump to peak ({formatHM(o.bestWindow.peak, place.timezone)})
-          </button>
-        ) : null}
-      </div>
-
-      {loading || !o ? (
-        <div className="card" style={{ marginTop: 'var(--s-4)' }}>
-          <Skeleton h={220} />
-        </div>
-      ) : (
-        <>
-          <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`}>
-            {o.hours.length ? (
-              <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} idBase="fc-hour" panelId="fc-hour-panel" />
-            ) : (
-              <p className="subtle">No hours to show.</p>
-            )}
-          </Card>
-          {o.hours[Math.min(sel, o.hours.length - 1)] ? (
-            <div id="fc-hour-panel" role="tabpanel" aria-labelledby={`fc-hour-tab-${Math.min(sel, o.hours.length - 1)}`}>
-              <HourDetail h={o.hours[Math.min(sel, o.hours.length - 1)]!} o={o} />
-            </div>
+      <div className="group">
+        <div className="row wrap">
+          <div className="segmented" role="group" aria-label="Choose night">
+            <button type="button" aria-pressed={night === 'tonight'} onClick={() => setNight('tonight')}>Tonight</button>
+            <button type="button" aria-pressed={night === 'tomorrow'} onClick={() => setNight('tomorrow')}>Tomorrow night</button>
+          </div>
+          {night === 'tomorrow' ? <Pill tone="warning" icon="clock">Longer-range: lower confidence</Pill> : null}
+          {o?.bestWindow && o.hours.some((h) => h.time === o.bestWindow!.peak) && selTime !== o.bestWindow.peak ? (
+            <button type="button" className="btn btn--sm" onClick={() => setSelTime(o.bestWindow!.peak)}>
+              <Icon name="sparkle" size={16} /> Jump to peak ({formatHM(o.bestWindow.peak, place.timezone)})
+            </button>
           ) : null}
-          <NightSummary o={o} />
-        </>
-      )}
+        </div>
+
+        {loading || !o ? (
+          <div className="card">
+            <Skeleton h={220} />
+          </div>
+        ) : (
+          <>
+            <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`}>
+              {o.hours.length ? (
+                <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} idBase="fc-hour" panelId="fc-hour-panel" />
+              ) : (
+                <p className="subtle">No hours to show.</p>
+              )}
+            </Card>
+            {o.hours[Math.min(sel, o.hours.length - 1)] ? (
+              <div id="fc-hour-panel" role="tabpanel" aria-labelledby={`fc-hour-tab-${Math.min(sel, o.hours.length - 1)}`}>
+                <HourDetail h={o.hours[Math.min(sel, o.hours.length - 1)]!} o={o} />
+              </div>
+            ) : null}
+            <NightSummary o={o} />
+          </>
+        )}
+      </div>
 
       <Section title="Geomagnetic outlook" id="kp" intro="NOAA’s planetary Kp index in 3-hour blocks: observed (solid), estimated (outlined) and predicted (hatched). Kp drives the activity estimate beyond the nowcast.">
         <Card>
           {spaceWeather?.kp ? <KpBars blocks={spaceWeather.kp.blocks} tz={place.timezone} now={now} /> : <p className="subtle">Kp data unavailable.</p>}
-          <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
-            <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-ice)' }} />Kp &lt; 4</span>
-            <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-aurora)' }} />Kp 4 (active)</span>
-            <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--c-amber)', borderTop: '2px solid var(--c-text)' }} />Kp ≥ 5 (storm)</span>
+          <div className="legend legend--top">
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-low" />Kp &lt; 4</span>
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-act" />Kp 4 (active)</span>
+            <span className="legend__item"><span className="legend__swatch legend__swatch--kp-storm" />Kp ≥ 5 (storm)</span>
             <span className="legend__item"><span className="legend__swatch legend__swatch--kp-obs" />Observed</span>
             <span className="legend__item"><span className="legend__swatch legend__swatch--kp-est" />Estimated</span>
             <span className="legend__item"><span className="legend__swatch legend__swatch--kp-pred" />Predicted</span>
@@ -127,13 +129,13 @@ function NightSummary({ o }: { o: NightOutlook }) {
   const tz = o.place.timezone;
   const n = o.night;
   return (
-    <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
+    <div className="grid-2">
       <Card headingLevel={2} title={o.headline}>
-        <div className="row wrap" style={{ gap: 'var(--s-3)' }}>
+        <div className="row wrap">
           <Pill>{RECOMMENDATION_LABEL[o.recommendation]}</Pill>
           <ConfidenceBadge level={o.confidence} />
         </div>
-        <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-3)' }}>
+        <p className="muted mt-3">
           {o.bestWindow ? `Most promising period: ${formatWindow(o.bestWindow.start, o.bestWindow.end, tz)}.` : 'No promising window identified.'}
         </p>
       </Card>
@@ -160,7 +162,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
             <dd>{n.moonset ? formatHM(n.moonset, tz) : '—'}</dd>
           </dl>
         </div>
-        {!n.moonrise && !n.moonset ? <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>No moonrise or moonset in this window — the Moon stays {o.hours[0] && o.hours[0].darkness.moon.altitude > 0 ? 'up' : 'below the horizon'}.</p> : null}
+        {!n.moonrise && !n.moonset ? <p className="t-meta mt-2">No moonrise or moonset in this window — the Moon stays {o.hours[0] && o.hours[0].darkness.moon.altitude > 0 ? 'up' : 'below the horizon'}.</p> : null}
       </Card>
     </div>
   );
@@ -234,7 +236,7 @@ function HourDetail({ h, o }: { h: HourAssessment; o: NightOutlook }) {
         </div>
       </div>
       {h.favourability !== null ? (
-        <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-4)' }}>
+        <p className="t-meta mt-4">
           Experimental favourability index {Math.round(h.favourability * 100)}/100 (activity × clear sky × darkness). This index is not a probability.
         </p>
       ) : null}
@@ -288,7 +290,7 @@ function MoonPhases() {
   const q = upcomingMoonQuarters(now, 4);
   return (
     <Section title="Moon phases ahead" id="moon" intro="Darker skies around New Moon make faint aurora easier to see.">
-      <div className="row wrap" style={{ gap: 'var(--s-3)' }}>
+      <div className="row wrap">
         {q.map((x) => (
           <Pill key={x.time} icon="moon">
             {x.name}: {formatDay(x.time, place.timezone)}

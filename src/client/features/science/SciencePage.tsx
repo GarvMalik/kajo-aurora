@@ -27,22 +27,22 @@ export function SciencePage() {
         </nav>
       </div>
 
-      <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
+      <div className="grid-3">
         <Card headingLevel={2} eyebrow="Aurora activity" title="Space weather at your latitude">
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+          <p className="muted">
             The next hour uses NOAA’s OVATION model, driven by solar wind measured ~1.5 million km upstream. We scan every OVATION cell within
             line of sight (up to ~1 000 km) and weight it by how high above your horizon it would appear. In Finland we cross-check with FMI ground
             magnetometers. Later hours use NOAA’s 3-hourly Kp forecast through a statistical oval model.
           </p>
         </Card>
         <Card headingLevel={2} eyebrow="Sky visibility" title="Clouds, fog and precipitation">
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+          <p className="muted">
             Up to four weather models (MET Norway MEPS 2.5 km, MET Nordic 1 km, ECMWF, ICON) plus the nearest FMI station. Low and mid cloud count fully;
             thin high cloud counts {Math.round(PARAMS.clouds.highCloudOpacity * 100)} %. Model disagreement lowers confidence instead of being averaged away.
           </p>
         </Card>
         <Card headingLevel={2} eyebrow="Darkness" title="Twilight and moonlight">
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+          <p className="muted">
             Calculated precisely for your coordinates (astronomy-engine). Aurora becomes visible once the Sun is about 6° below the horizon and the sky is
             fully usable from about 15° below. A bright, high Moon reduces the outlook by up to {Math.round(PARAMS.darkness.moonMaxPenalty * 100)} %.
           </p>
@@ -54,12 +54,12 @@ export function SciencePage() {
           <p className="formula" aria-label="Favourability equals activity times clear sky times darkness times moonlight">
             F = <span>activity</span> × <span>clear sky</span> × <span>darkness</span> × <span>moonlight</span>
           </p>
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-3)' }}>
+          <p className="muted mt-3">
             Multiplying means every condition is necessary. Space weather and tropospheric weather are physically independent, so once each factor is
             calibrated as a probability their product would itself be a probability. Today the factors are informed estimates, so F is shown only as an
             outlook category:
           </p>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Category thresholds" style={{ marginTop: 'var(--s-4)' }}>
+          <div className="table-wrap mt-4" tabIndex={0} role="region" aria-label="Category thresholds">
             <table className="table">
               <thead>
                 <tr>
@@ -83,7 +83,7 @@ export function SciencePage() {
         <Notice tone={cal.status === 'established' ? 'info' : 'warning'}>
           {cal.status === 'established' ? `A calibrated model is active (${cal.model.sampleSize} verified forecasts).` : cal.message}
         </Notice>
-        <div className="prose" style={{ marginTop: 'var(--s-4)' }}>
+        <div className="prose mt-4">
           <p>
             A number like “64 %” claims that, over many similar nights, aurora was seen about 64 times in 100. Nobody can know that without comparing past
             forecasts with what was actually observed. NOAA’s OVATION values describe modelled aurora intensity overhead — not the chance that a person in
@@ -148,7 +148,7 @@ export function SciencePage() {
 
       <Section title="Live data sources" id="sources" intro="Each source shows the time its data refers to, or when our server retrieved it.">
         <SourceChips sources={sources} now={now} />
-        <div style={{ marginTop: 'var(--s-4)' }}>
+        <div className="mt-4">
           <Disclosure summary="Providers, licences and attribution" icon="book">
             <div className="prose">
               <ul>
@@ -162,7 +162,7 @@ export function SciencePage() {
             </div>
           </Disclosure>
         </div>
-        <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-4)' }}>
+        <p className="t-meta mt-4">
           The full methodology is in FORECAST_METHODOLOGY.md and DATA_SOURCES_AND_LICENSING.md in the source repository. See also the{' '}
           <Link to="/guide">viewing guide</Link>.
         </p>

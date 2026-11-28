@@ -93,12 +93,10 @@ export function WeatherPage() {
       </div>
 
       {!weather || models.length === 0 ? (
-        <div style={{ marginTop: 'var(--s-5)' }}>
-          <Notice tone="warning">Weather information is currently unavailable for this location. The aurora outlook is less certain until it returns.</Notice>
-        </div>
+        <Notice tone="warning">Weather information is currently unavailable for this location. The aurora outlook is less certain until it returns.</Notice>
       ) : null}
 
-      <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
+      <div className="grid-3">
         <Card className="card--metric" headingLevel={2} eyebrow="Now" title={temp(cur.temperature)}>
           {cur.temperature !== null ? (
             <div className="stack-sm">
@@ -133,12 +131,12 @@ export function WeatherPage() {
                 <dt>Visibility</dt>
                 <dd>{obs.visibilityM !== null ? `${(obs.visibilityM / 1000).toFixed(0)} km` : '—'}</dd>
               </dl>
-              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+              <span className="t-meta">
                 Measured {ago(obs.time, now)}
               </span>
             </div>
           ) : (
-            <p className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="t-body">
               FMI observations are used when a station within 60 km reports recently.
             </p>
           )}
@@ -147,35 +145,37 @@ export function WeatherPage() {
 
       {primary ? (
         <>
-          <div className="row wrap" style={{ marginTop: 'var(--s-6)' }}>
-            <Segmented
-              label="Time span"
-              value={effSpan}
-              onChange={setSpan}
-              options={[
-                { value: 'night', label: 'Tonight', disabled: nightHoursLeft < 2, title: nightHoursLeft < 2 ? 'Tonight’s dark hours have nearly ended' : undefined },
-                { value: '36h', label: 'Next 36 h' },
-              ]}
-            />
+          <div className="weather-toolbar">
+            <div className="weather-toolbar__row">
+              <Segmented
+                label="Time span"
+                value={effSpan}
+                onChange={setSpan}
+                options={[
+                  { value: 'night', label: 'Tonight', disabled: nightHoursLeft < 2, title: nightHoursLeft < 2 ? 'Tonight’s dark hours have nearly ended' : undefined },
+                  { value: '36h', label: 'Next 36 h' },
+                ]}
+              />
+              <label className="weather-model-picker">
+                <span className="subtle weather-model-picker__label">Model</span>
+                <span className="select-wrap">
+                  <select className="select" value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                    <option value="auto">Best available ({autoModel?.label})</option>
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Icon name="chevronDown" size={16} className="select-wrap__icon" />
+                </span>
+              </label>
+            </div>
             {nightHoursLeft < 2 ? (
-              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+              <p className="t-meta">
                 Tonight’s window has nearly ended — showing the next 36 h.
-              </span>
+              </p>
             ) : null}
-            <label className="row" style={{ gap: 'var(--s-2)', fontSize: 'var(--fs-sm)', marginLeft: 'auto', minWidth: 0, maxWidth: '100%' }}>
-              <span className="subtle" style={{ flex: 'none' }}>Model</span>
-              <span className="select-wrap">
-                <select className="select" style={{ minHeight: 44, width: 'auto', minWidth: 0, maxWidth: '100%' }} value={modelId} onChange={(e) => setModelId(e.target.value)}>
-                  <option value="auto">Best available ({autoModel?.label})</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-                <Icon name="chevronDown" size={16} className="select-wrap__icon" />
-              </span>
-            </label>
           </div>
 
           <Section title="Cloud layers" id="clouds" intro="Low and mid clouds usually hide aurora completely; thin high cloud (cirrus) often lets bright aurora through, so Kajo counts it only partly.">
@@ -198,7 +198,7 @@ export function WeatherPage() {
               ) : (
                 <>
                   <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Total cloud cover" series={[{ label: 'Total cloud', color: 'var(--c-text)', values: slice(primary.cloudTotal), strokeWidth: 2.6 }]} />
-                  <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>
+                  <p className="t-meta mt-2">
                     This model provides total cloud only.
                   </p>
                 </>
@@ -209,7 +209,7 @@ export function WeatherPage() {
           <Section title="Do the models agree?" id="models" intro="Effective cloud for aurora viewing from each model. Wide disagreement means the cloud forecast is genuinely uncertain.">
             <Card>
               <HourlyChart times={times} tz={place.timezone} unit="%" min={0} max={100} label="Effective cloud by weather model" series={modelCloud} />
-              <div style={{ marginTop: 'var(--s-4)' }}>
+              <div className="mt-4">
                 <Disclosure summary="Show model values as a table" icon="timeline">
                   <div className="table-wrap" tabIndex={0} role="region" aria-label="Effective cloud by model and hour">
                     <table className="table">
@@ -334,7 +334,7 @@ export function WeatherPage() {
                 </tbody>
               </table>
             </div>
-            <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-2)' }}>
+            <p className="t-meta mt-2">
               Precipitation probability is shown for information only — it is never used as a cloud amount.
             </p>
             </Disclosure>
@@ -344,7 +344,7 @@ export function WeatherPage() {
 
       <Section title="Weather sources" id="wx-sources">
         <SourceChips sources={sources.filter((s) => s.provider === 'MET Norway' || s.provider === 'Open-Meteo' || s.id === 'fmi-observation')} now={now} />
-        <div className="row wrap" style={{ marginTop: 'var(--s-3)', gap: 'var(--s-2)' }}>
+        <div className="row wrap row--tight mt-3">
           <Pill>Data from MET Norway (CC BY 4.0)</Pill>
           <Pill>Weather data by Open-Meteo.com (CC BY 4.0)</Pill>
           <Pill>Observations: FMI (CC BY 4.0)</Pill>

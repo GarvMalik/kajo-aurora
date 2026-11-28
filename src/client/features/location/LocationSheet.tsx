@@ -141,9 +141,9 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
     <li key={p.id} className="loc-row">
       <button type="button" className="loc-row__main" onClick={() => choose(p)}>
         <Icon name={p.kind === 'device' ? 'locate' : 'pin'} size={18} />
-        <span className="stack-sm" style={{ gap: 0 }}>
+        <span className="stack-xs">
           <span>{p.name}</span>
-          <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+          <span className="t-meta">
             {sub ?? [p.admin1, formatCoords(p.lat, p.lon)].filter(Boolean).join(' · ')}
           </span>
         </span>
@@ -155,7 +155,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
         aria-label={isFav(p) ? `Remove ${p.name} from saved places` : `Save ${p.name}`}
         onClick={() => toggleFavouriteWithFeedback(p)}
       >
-        <Icon name="star" fill={isFav(p) ? 'currentColor' : 'none'} style={{ color: isFav(p) ? 'var(--c-amber)' : undefined }} />
+        <Icon name="star" fill={isFav(p) ? 'currentColor' : 'none'} className={isFav(p) ? 'star-active' : undefined} />
       </button>
     </li>
   );
@@ -187,7 +187,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+          <p className="t-meta">
             Press Enter to pick the top match. Searching happens on your device; online search sends only the text you type.
           </p>
         </form>
@@ -201,7 +201,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
               </ul>
             ) : null}
             {coords && !coordsSupported ? (
-              <p role="status" style={{ color: 'var(--c-amber)' }}>
+              <p role="status" className="t-warn">
                 {coordsValid
                   ? `${formatCoords(coords.lat, coords.lon)} is outside the supported area (the Nordic countries, Baltics and Iceland).`
                   : 'Those coordinates are not valid. Use latitude, longitude — e.g. 68.9, 27.0.'}
@@ -222,22 +222,22 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         ) : (
           <>
-            <div className="card card--flat stack-sm" style={{ padding: 'var(--s-4)' }}>
+            <div className="card card--flat card--compact stack-sm">
               <button type="button" className="btn" onClick={useDevice} disabled={geoState === 'asking'}>
                 <Icon name="locate" size={18} />
                 {geoState === 'asking' ? 'Waiting for permission…' : 'Use my current location'}
               </button>
-              <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+              <p className="t-meta">
                 Rounded to ~1 km on this device; providers see only ~5 km. <Link to="/privacy" onClick={onClose}>Privacy</Link>
               </p>
-              {geoState === 'denied' ? <p role="status" style={{ color: 'var(--c-amber)' }}>Location permission was declined. Search for a place instead.</p> : null}
-              {geoState === 'error' ? <p role="status" style={{ color: 'var(--c-amber)' }}>Your position could not be determined. Search for a place instead.</p> : null}
-              {geoState === 'outside' ? <p role="status" style={{ color: 'var(--c-amber)' }}>You appear to be outside the supported Nordic area.</p> : null}
+              {geoState === 'denied' ? <p role="status" className="t-warn">Location permission was declined. Search for a place instead.</p> : null}
+              {geoState === 'error' ? <p role="status" className="t-warn">Your position could not be determined. Search for a place instead.</p> : null}
+              {geoState === 'outside' ? <p role="status" className="t-warn">You appear to be outside the supported Nordic area.</p> : null}
             </div>
 
             {prefs.favourites.length ? (
               <div className="stack-sm">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
+                <div className="row row--between">
                   <span className="eyebrow">Saved places</span>
                   {prefs.favourites.length > 1 ? (
                     <Link to="/compare" className="btn btn--ghost btn--sm" onClick={onClose}>

@@ -28,18 +28,18 @@ export function GuidePage() {
       <Section title="Before you go" id="before">
         <div className="grid-3">
           <Card eyebrow="Dark adaptation" title="Give your eyes 15–20 minutes">
-            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="muted">
               Avoid white screens and torches. Kajo’s night-vision mode (the Night mode button at the top of every page) turns the app red to protect your dark-adapted eyes.
             </p>
           </Card>
           <Card eyebrow="Where to look" title="Usually north">
-            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="muted">
               In southern and central Finland aurora is mostly low on the northern horizon, so find an open view north (a lake shore or field) away from
               streetlights. In Lapland it can fill the whole sky.
             </p>
           </Card>
           <Card eyebrow="Stay safe" title="Cold, roads and ice">
-            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="muted">
               Dress for standing still, not walking. Never stop on a road or walk onto lake ice you cannot verify. Tell someone where you are going.
             </p>
           </Card>
@@ -85,7 +85,7 @@ export function GuidePage() {
                   <td>{r.shutter}</td>
                   <td>{r.iso}</td>
                   <td>{r.aperture}</td>
-                  <td style={{ whiteSpace: 'normal', minWidth: 240 }} className="muted">
+                  <td className="muted table__wrap">
                     {r.note}
                   </td>
                 </tr>
@@ -93,21 +93,21 @@ export function GuidePage() {
             </tbody>
           </table>
         </div>
-        <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
+        <div className="grid-2 mt-4">
           <Card title="Focus" eyebrow="Most common failure">
-            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="muted">
               Switch to manual focus. Use live view, magnify a bright star and turn the ring until it is smallest. Lens “∞” marks are often not exactly
               infinity. Tape the ring once set — cold can shift it.
             </p>
           </Card>
           <Card title="Stability, white balance, composition" eyebrow="Details">
-            <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <p className="muted">
               Use a sturdy tripod and a 2-second timer or remote. Start with white balance around 3500–4000 K (or shoot RAW and decide later). Include a
               foreground — trees, a cabin, a fell — and keep the horizon level. Batteries drain fast in the cold: keep spares in an inner pocket.
             </p>
           </Card>
         </div>
-        <div style={{ marginTop: 'var(--s-4)' }}>
+        <div className="mt-4">
           <Notice>
             Rule of thumb for star trailing: maximum exposure ≈ 300 ÷ (focal length × crop factor) seconds. With a 14 mm full-frame lens that is about 20 s.
           </Notice>

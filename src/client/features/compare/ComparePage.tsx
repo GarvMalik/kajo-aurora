@@ -124,58 +124,59 @@ export function ComparePage() {
           Your current location and {prefs.favourites.length ? 'saved places' : 'three example places (save your own with the star in the location picker)'}, side by side.
         </p>
       </div>
-      <div className="row wrap" style={{ marginTop: 'var(--s-5)' }}>
-        <div className="segmented" role="group" aria-label="Sort places">
-          <button type="button" aria-pressed={order === 'best'} onClick={() => setOrder('best')}>
-            Best tonight
-          </button>
-          <button type="button" aria-pressed={order === 'mine'} onClick={() => setOrder('mine')}>
-            My order
-          </button>
+      <div className="group">
+        <div className="row wrap">
+          <div className="segmented" role="group" aria-label="Sort places">
+            <button type="button" aria-pressed={order === 'best'} onClick={() => setOrder('best')}>
+              Best tonight
+            </button>
+            <button type="button" aria-pressed={order === 'mine'} onClick={() => setOrder('mine')}>
+              My order
+            </button>
+          </div>
         </div>
-      </div>
 
-      <ol className="compare-cards" aria-label="Places, ranked">
-        {rows.map(({ place: p, outlook: o, weather, failed }, rank) => {
-          const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
-          const c = peak ? comfortAt(weather, new Date(peak.time), now) : null;
-          const saved = prefs.favourites.some((f) => f.id === p.id);
-          return (
-            <li key={p.id} className="compare-card" aria-current={p.id === place.id ? 'true' : undefined}>
-              <button type="button" className={`compare-tile compare-card__main ${p.id === place.id ? 'is-active' : ''}`} onClick={() => open(p)} aria-label={`Open tonight’s outlook for ${p.name}`}>
-                <span className="row" style={{ justifyContent: 'space-between', gap: 'var(--s-2)' }}>
-                  <span className="compare-tile__name">
-                    {order === 'best' && o ? <span className="subtle tabular">{rank + 1}. </span> : null}
-                    {p.name}
-                    {p.id === place.id ? <span className="t-meta"> (current)</span> : null}
-                  </span>
-                  {o ? <span className="compare-tile__rec" data-rec={o.recommendation}>{RECOMMENDATION_LABEL[o.recommendation]}</span> : null}
-                </span>
-                {o ? (
-                  <>
-                    <CategoryMeter category={o.probability.kind === 'category' ? o.probability.category : 'unknown'} label={false} />
-                    <span className="t-meta">
-                      {o.dimensions.activity.label}, {pct(peak?.sky.effectiveCloud)} cloud
+        <ol className="compare-cards" aria-label="Places, ranked">
+          {rows.map(({ place: p, outlook: o, weather, failed }, rank) => {
+            const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
+            const c = peak ? comfortAt(weather, new Date(peak.time), now) : null;
+            const saved = prefs.favourites.some((f) => f.id === p.id);
+            return (
+              <li key={p.id} className="compare-card" aria-current={p.id === place.id ? 'true' : undefined}>
+                <button type="button" className={`compare-tile compare-card__main ${p.id === place.id ? 'is-active' : ''}`} onClick={() => open(p)} aria-label={`Open tonight’s outlook for ${p.name}`}>
+                  <span className="row row--between row--tight">
+                    <span className="compare-tile__name">
+                      {order === 'best' && o ? <span className="subtle tabular">{rank + 1}. </span> : null}
+                      {p.name}
+                      {p.id === place.id ? <span className="t-meta"> (current)</span> : null}
                     </span>
-                    {o.bestWindow || c ? (
+                    {o ? <span className="compare-tile__rec" data-rec={o.recommendation}>{RECOMMENDATION_LABEL[o.recommendation]}</span> : null}
+                  </span>
+                  {o ? (
+                    <>
+                      <CategoryMeter category={o.probability.kind === 'category' ? o.probability.category : 'unknown'} label={false} />
                       <span className="t-meta">
-                        {[o.bestWindow ? `Best ${formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone)}` : null, c ? temp(c.temperature) : null].filter(Boolean).join(', ')}
+                        {o.dimensions.activity.label}, {pct(peak?.sky.effectiveCloud)} cloud
                       </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <span className="subtle">{failed ? 'Unavailable' : 'Loading…'}</span>
-                )}
-              </button>
-              <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavouriteWithFeedback(p)} aria-pressed={saved} aria-label={`Saved place: ${p.name}`}>
-                <Icon name="star" size={16} fill={saved ? 'currentColor' : 'none'} />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+                      {o.bestWindow || c ? (
+                        <span className="t-meta">
+                          {[o.bestWindow ? `Best ${formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone)}` : null, c ? temp(c.temperature) : null].filter(Boolean).join(', ')}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span className="subtle">{failed ? 'Unavailable' : 'Loading…'}</span>
+                  )}
+                </button>
+                <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavouriteWithFeedback(p)} aria-pressed={saved} aria-label={`Saved place: ${p.name}`}>
+                  <Icon name="star" size={16} fill={saved ? 'currentColor' : 'none'} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
 
-      <div className="table-wrap compare-table-wrap" tabIndex={0} role="region" aria-label="Comparison table" style={{ marginTop: 'var(--s-4)' }}>
+        <div className="table-wrap compare-table-wrap" tabIndex={0} role="region" aria-label="Comparison table">
         <table className="table compare-table">
           <caption className="visually-hidden">Tonight’s outlook compared across places</caption>
           <thead>
@@ -251,9 +252,10 @@ export function ComparePage() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
-      <Card className="card--quiet" headingLevel={2} title="Same rules everywhere" as="div" style={{ marginTop: 'var(--s-6)' }}>
-        <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+      <Card className="card--quiet" headingLevel={2} title="Same rules everywhere" as="div">
+        <p className="muted">
           Every place uses the same space-weather data, but activity is evaluated at each latitude and the sky forecast is fetched separately. A place further
           north usually has stronger activity; whether you can see it still depends on its clouds.
         </p>

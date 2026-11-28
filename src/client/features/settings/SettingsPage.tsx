@@ -116,15 +116,15 @@ export function SettingsPage() {
 
       <Section title="Places" id="places" action={<button type="button" className="btn btn--sm" onClick={openLocation}><Icon name="plus" size={14} /> Add / change</button>}>
         <Card>
-          <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+          <p className="muted">
             Current: <strong>{place.name}</strong> ({formatCoords(place.lat, place.lon)} · {place.timezone})
           </p>
           {prefs.favourites.length ? (
-            <ul className="loc-list" style={{ marginTop: 'var(--s-4)' }}>
+            <ul className="loc-list mt-4">
               {prefs.favourites.map((p) => (
                 <li key={p.id} className="loc-row">
                   <button type="button" className="loc-row__main" onClick={() => selectPlace(p)}>
-                    <Icon name="star" size={16} fill="currentColor" style={{ color: 'var(--c-amber)' }} />
+                    <Icon name="star" size={16} fill="currentColor" className="star-active" />
                     <span>{p.name}</span>
                   </button>
                   <button type="button" className="btn btn--ghost btn--icon" onClick={() => toggleFavouriteWithFeedback(p)} aria-label={`Remove ${p.name}`}>
@@ -134,7 +134,7 @@ export function SettingsPage() {
               ))}
             </ul>
           ) : (
-            <p className="subtle" style={{ marginTop: 'var(--s-3)' }}>
+            <p className="subtle mt-3">
               No saved places yet. Use the star in the location picker. Saved places appear in <Link to="/compare">Compare places</Link>.
             </p>
           )}
@@ -150,7 +150,7 @@ export function SettingsPage() {
             </span>
             <input type="checkbox" checked={prefs.nightVision} onChange={(e) => setNightVision(e.target.checked)} />
           </label>
-          <div className="field" style={{ paddingTop: 'var(--s-3)' }}>
+          <div className="field pt-3">
             <span className="label" id="wind-unit-label">Wind speed unit</span>
             <Segmented
               label="Wind speed unit"
@@ -162,10 +162,10 @@ export function SettingsPage() {
               ]}
             />
           </div>
-          <div className="field" style={{ paddingTop: 'var(--s-3)' }}>
+          <div className="field pt-3">
             <label htmlFor="radius">Cloud-gap search radius: {prefs.cloudGapRadiusKm} km</label>
             <input id="radius" type="range" min={40} max={200} step={10} value={prefs.cloudGapRadiusKm} onChange={(e) => preferences.set({ cloudGapRadiusKm: Number(e.target.value) })} />
-            <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>Straight-line distance. Kajo never suggests places beyond 200 km.</span>
+            <span className="t-meta">Straight-line distance. Kajo never suggests places beyond 200 km.</span>
           </div>
         </Card>
       </Section>
@@ -198,7 +198,7 @@ export function SettingsPage() {
                       />
                     </label>
                   ))}
-                  <div className="field" style={{ marginTop: 'var(--s-4)' }}>
+                  <div className="field mt-4">
                     <span className="label" id="quiet-label">Quiet hours</span>
                     <div className="segmented" role="group" aria-labelledby="quiet-label">
                       <button type="button" aria-pressed={quietMode === 'none'} onClick={() => setQuiet(null, null, 'Quiet hours off')}>
@@ -213,7 +213,7 @@ export function SettingsPage() {
                     </div>
                   </div>
                   {quietMode === 'custom' ? (
-                    <div className="grid-2" style={{ marginTop: 'var(--s-3)' }}>
+                    <div className="grid-2 mt-3">
                       <div className="field">
                         <label htmlFor="quiet-start">Quiet hours from</label>
                         <input id="quiet-start" className="input" type="time" value={prefs.notifications.quietStart ?? ''} onChange={(e) => preferences.set((s) => ({ ...s, notifications: { ...s.notifications, quietStart: e.target.value || null } }))} />
@@ -225,12 +225,12 @@ export function SettingsPage() {
                     </div>
                   ) : null}
                   {quietPartial ? (
-                    <p role="status" style={{ color: 'var(--c-amber)', fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
+                    <p role="status" className="t-warn t-body mt-2">
                       Set both a start and an end time — quiet hours are not active yet.
                     </p>
                   ) : null}
-                  <div className="row wrap" style={{ marginTop: 'var(--s-4)' }}>
-                    <span className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>At most {prefs.notifications.maxPerNight} per night, each type at most every 2 h.</span>
+                  <div className="row wrap mt-4">
+                    <span className="t-meta">At most {prefs.notifications.maxPerNight} per night, each type at most every 2 h.</span>
                     <span className="spacer" />
                     <button type="button" className="btn btn--sm" onClick={() => void sendTest()}>
                       Send test
@@ -238,7 +238,7 @@ export function SettingsPage() {
                   </div>
                 </>
               ) : null}
-              <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
+              <p className="t-meta mt-3">
                 Kajo cannot alert you when it is completely closed: that would need server push and storing a subscription for your location. It is on the roadmap as an opt-in feature.
               </p>
             </>
@@ -288,7 +288,7 @@ export function SettingsPage() {
             </table>
           </div>
         )}
-        <Card style={{ marginTop: 'var(--s-4)' }}>
+        <Card className="mt-4">
           <label className="switch">
             <span className="switch__text">
               <span>Offer anonymous sharing by default</span>
@@ -306,7 +306,7 @@ export function SettingsPage() {
             <li className="reason" data-tone="positive"><Icon name="shield" className="reason__icon" /><span>Your location is rounded on this device (~1 km) and again on our server (~5 km) before weather providers see it.</span></li>
             <li className="reason" data-tone="positive"><Icon name="shield" className="reason__icon" /><span>Place search runs on your device; online search sends only the typed text.</span></li>
           </ul>
-          <div className="row wrap" style={{ marginTop: 'var(--s-4)' }}>
+          <div className="row wrap mt-4">
             <button type="button" className="btn btn--sm" onClick={exportData}>
               <Icon name="download" size={14} /> Export my data
             </button>
@@ -319,11 +319,11 @@ export function SettingsPage() {
             <Link to="/privacy">Privacy policy</Link>
           </div>
           {confirmClear ? (
-            <div style={{ marginTop: 'var(--s-3)' }}>
+            <div className="mt-3">
               <Notice tone="warning">
                 <div className="stack-sm">
                   <span>Delete all saved places, settings, sightings and history from this browser?</span>
-                  <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
+                  <div className="row wrap row--tight">
                     <button
                       type="button"
                       className="btn btn--sm btn--danger"
@@ -344,7 +344,7 @@ export function SettingsPage() {
         </Card>
       </Section>
 
-      <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-8)' }}>
+      <p className="t-meta">
         Kajo {__APP_VERSION__} · {formatDay(now, place.timezone)}
       </p>
       <SightingSheet open={sightingOpen} onClose={() => setSightingOpen(false)} />
