@@ -226,29 +226,39 @@
   color: var(--c-slate);
 }
 
+.dim__kicker {
+  font-size: var(--type-meta);
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+
 .dim__label {
   margin-top: var(--s-1);
-  font-size: var(--fs-xl);
+  font-size: var(--type-value);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+  color: var(--c-text);
 }
 
 .dim__later {
   display: flex;
   align-items: flex-start;
   gap: var(--s-2);
-  font-size: var(--fs-sm);
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
   color: var(--c-text-2);
 }
 
 .dim__later svg {
   color: var(--c-ice);
   flex: none;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 .dim__detail {
-  font-size: var(--fs-sm);
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
   color: var(--c-text-2);
 }
 
@@ -384,7 +394,7 @@ button.strip__col {
 .strip__hour {
   position: absolute;
   bottom: 3px;
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   line-height: 1.2;
   color: var(--c-text-2);
   padding: 0 3px;
@@ -493,7 +503,7 @@ button.strip__col {
 }
 
 .timeline__label .subtle {
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   font-weight: 500;
 }
 
@@ -582,7 +592,7 @@ button.strip__col {
   border: 0;
   background: transparent;
   color: var(--c-text-3);
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   border-radius: var(--r-xs);
   padding: 0;
 }
@@ -732,7 +742,7 @@ button.strip__col {
 .kp__day {
   position: absolute;
   top: 0;
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   white-space: nowrap;
 }
 
@@ -758,7 +768,7 @@ button.strip__col {
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   color: var(--c-text-3);
 }
 
@@ -773,7 +783,7 @@ button.strip__col {
   display: flex;
   justify-content: space-between;
   gap: var(--s-2);
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
 }
 
 /* ================================================================== Hourly chart */
@@ -800,7 +810,7 @@ button.strip__col {
   width: 44px;
   text-align: right;
   transform: translateY(-50%);
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   color: var(--c-text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -809,7 +819,7 @@ button.strip__col {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   padding-left: 50px;
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   color: var(--c-text-3);
 }
 
@@ -876,7 +886,7 @@ button.strip__col {
 
 .mag-list__near-tag {
   display: block;
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   font-weight: 500;
   color: var(--c-text-3);
 }
@@ -1171,7 +1181,7 @@ button.strip__col {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2) var(--s-3);
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   color: var(--c-text-3);
 }
 

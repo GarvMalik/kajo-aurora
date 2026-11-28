@@ -87,7 +87,7 @@ export function ForecastPage() {
         </div>
       ) : (
         <>
-          <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`} eyebrow="Interactive timeline">
+          <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`}>
             {o.hours.length ? (
               <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} idBase="fc-hour" panelId="fc-hour-panel" />
             ) : (
@@ -128,7 +128,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
   const n = o.night;
   return (
     <div className="grid-2" style={{ marginTop: 'var(--s-4)' }}>
-      <Card headingLevel={2} eyebrow="Whole night" title={o.headline}>
+      <Card headingLevel={2} title={o.headline}>
         <div className="row wrap" style={{ gap: 'var(--s-3)' }}>
           <Pill>{RECOMMENDATION_LABEL[o.recommendation]}</Pill>
           <ConfidenceBadge level={o.confidence} />

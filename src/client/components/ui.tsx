@@ -43,7 +43,7 @@ export function Section({ title, intro, action, children, id }: { title: ReactNo
           <h2 className="section__title" id={id ? `${id}-title` : undefined}>
             {title}
           </h2>
-          {intro ? <p className="muted" style={{ maxWidth: '64ch', fontSize: 'var(--fs-sm)' }}>{intro}</p> : null}
+          {intro ? <p className="section__intro">{intro}</p> : null}
         </div>
         {action}
       </div>

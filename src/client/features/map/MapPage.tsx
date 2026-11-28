@@ -551,7 +551,7 @@ export default function MapPage() {
             <span className="map-legend__marker">□ Clearer sky</span>
             {reportsEnabled ? <span className="map-legend__marker">◆ Reports</span> : null}
           </div>
-          <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>
+          <p className="t-meta">
             {ovation
               ? `OVATION forecast for ${formatHM(ovation.forecastTime, place.timezone)} (observed ${ago(ovation.observationTime, now)}), 1° grid smoothed for display. Aurora can be seen up to several hundred km south of the coloured area, low on the horizon.`
               : ''}
@@ -562,9 +562,9 @@ export default function MapPage() {
           <Notice tone="warning">Aurora model data are unavailable ({ovStatus?.notes?.[0] ?? 'could not be loaded'}). No aurora layer is shown.</Notice>
         ) : null}
         {(grid.data && !gridData) || (grid.isError && !gridData) ? <Notice tone="warning">Regional cloud data are unavailable. No cloud layer is shown.</Notice> : null}
-        {!reportsEnabled && reports.data ? <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Community reports are not enabled on this deployment.</p> : null}
+        {!reportsEnabled && reports.data ? <p className="t-meta">Community reports are not enabled on this deployment.</p> : null}
 
-        {picked ? null : <p className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>Tap the map to inspect a location.</p>}
+        {picked ? null : <p className="t-meta">Tap the map to inspect a location.</p>}
 
         <CloudGapCard />
       </div>

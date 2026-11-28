@@ -249,7 +249,7 @@ export function ComparePage() {
           </tbody>
         </table>
       </div>
-      <Card className="card--quiet" headingLevel={2} eyebrow="How to read this" title="Same rules everywhere" as="div" style={{ marginTop: 'var(--s-6)' }}>
+      <Card className="card--quiet" headingLevel={2} title="Same rules everywhere" as="div" style={{ marginTop: 'var(--s-6)' }}>
         <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
           Every place uses the same space-weather data, but activity is evaluated at each latitude and the sky forecast is fetched separately. A place further
           north usually has stronger activity; whether you can see it still depends on its clouds.

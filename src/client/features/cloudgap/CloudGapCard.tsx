@@ -10,7 +10,7 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
   const { place } = useApp();
   const { result, loading, unavailable } = useCloudGap();
   return (
-    <Card headingLevel={2} title="Clearer skies nearby?" eyebrow="Cloud-gap finder" action={compact ? <Link to="/map" className="btn btn--sm">Map</Link> : undefined}>
+    <Card headingLevel={2} title="Clearer skies nearby?" action={compact ? <Link to="/map" className="btn btn--sm">Map</Link> : undefined}>
       {unavailable ? (
         <p className="subtle">{unavailable}</p>
       ) : loading || !result ? (

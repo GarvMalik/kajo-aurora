@@ -28,8 +28,22 @@
 }
 
 .card__title {
-  font-size: var(--fs-md);
+  font-size: var(--type-title);
   font-weight: 600;
+  color: var(--c-text);
+}
+
+.card--metric .card__title {
+  font-size: var(--type-value);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+}
+
+.card--metric .eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
 }
 
 .section {
@@ -50,6 +64,13 @@
   font-weight: 500;
   font-size: var(--fs-xl);
   letter-spacing: -0.02em;
+}
+
+.section__intro {
+  max-width: 64ch;
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
+  color: var(--c-text-2);
 }
 
 /* ------------------------------------------------------------------ Buttons */
@@ -341,6 +362,8 @@
   grid-template-columns: 22px 1fr;
   gap: var(--s-3);
   align-items: start;
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
   color: var(--c-text-2);
 }
 
@@ -403,7 +426,7 @@
 }
 
 .table thead th {
-  font-size: var(--fs-2xs);
+  font-size: var(--type-meta);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
   color: var(--c-text-3);

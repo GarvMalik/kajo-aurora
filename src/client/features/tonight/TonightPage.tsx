@@ -183,7 +183,7 @@ function Hero({ outlook, now, onChangePlace, onLogSighting }: { outlook: NightOu
             ) : (
               <span className="hero__window tabular">{outlook.recommendation === 'too-bright' ? 'No dark hours' : 'No promising window'}</span>
             )}
-            {best && best.resolutionHours > 1 ? <span className="subtle" style={{ fontSize: 'var(--fs-2xs)' }}>timing ±3 h (Kp blocks)</span> : null}
+            {best && best.resolutionHours > 1 ? <span className="t-meta">timing ±3 h (Kp blocks)</span> : null}
           </div>
         </div>
         <HeroActions outlook={outlook} onLogSighting={onLogSighting} />
@@ -216,7 +216,7 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
             <span className="dim__icon">
               <Icon name={dimensionIcon(it.key)} size={18} />
             </span>
-            <span className="eyebrow">{it.title}</span>
+            <span className="dim__kicker">{it.title}</span>
           </div>
           <p className="dim__label">{it.dim.label}</p>
           <p className="dim__detail">{it.dim.detail}</p>
@@ -242,7 +242,7 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
 
 function WhyCard({ outlook }: { outlook: NightOutlook }) {
   return (
-    <Card title="Why this forecast?" eyebrow="Explanation" headingLevel={2}>
+    <Card title="Why this forecast?" headingLevel={2}>
       <ul className="reason-list">
         {outlook.reasons.map((r, i) => (
           <li key={i} className="reason" data-tone={r.tone}>

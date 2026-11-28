@@ -210,9 +210,9 @@
   gap: 3px;
   color: var(--c-text-3);
   text-decoration: none;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: var(--type-meta);
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .bottom-nav__link[aria-current='page'] {

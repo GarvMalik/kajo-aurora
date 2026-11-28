@@ -99,30 +99,30 @@ export function WeatherPage() {
       ) : null}
 
       <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
-        <Card headingLevel={2} eyebrow="Now" title={temp(cur.temperature)}>
+        <Card className="card--metric" headingLevel={2} eyebrow="Now" title={temp(cur.temperature)}>
           {cur.temperature !== null ? (
             <div className="stack-sm">
-              <span className="muted">Feels like {temp(cur.feelsLike)}</span>
-              {windText ? <span className="muted">Wind {windText}</span> : null}
-              {advice.messages.length ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{advice.messages[0]}</span> : null}
-              {curSourceLine ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{curSourceLine}</span> : null}
+              <span className="t-body">Feels like {temp(cur.feelsLike)}</span>
+              {windText ? <span className="t-body">Wind {windText}</span> : null}
+              {advice.messages.length ? <span className="t-meta">{advice.messages[0]}</span> : null}
+              {curSourceLine ? <span className="t-meta">{curSourceLine}</span> : null}
             </div>
           ) : (
-            <p className="subtle">Temperature unavailable.</p>
+            <p className="t-meta">Temperature unavailable.</p>
           )}
         </Card>
-        <Card headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Sky now' : focus ? `Sky at ${formatHM(focus.time, place.timezone)}` : 'Sky'} title={focus ? SKY_LABEL[focus.sky.level] : '—'}>
+        <Card className="card--metric" headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Sky now' : focus ? `Sky at ${formatHM(focus.time, place.timezone)}` : 'Sky'} title={focus ? SKY_LABEL[focus.sky.level] : '—'}>
           {focus ? (
             <div className="stack-sm">
-              <span className="muted">{pct(focus.sky.effectiveCloud)} cloud cover</span>
-              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>Models {focus.sky.agreement.replace('-', ' ')}</span>
+              <span className="t-body">{pct(focus.sky.effectiveCloud)} cloud cover</span>
+              <span className="t-meta">Models {focus.sky.agreement.replace('-', ' ')}</span>
               <ConfidenceBadge level={focus.sky.confidence} />
             </div>
           ) : (
-            <p className="subtle">No forecast for this hour.</p>
+            <p className="t-meta">No forecast for this hour.</p>
           )}
         </Card>
-        <Card headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `~${Math.round((obs.cloudOktas / 8) * 100)} % cloud` : 'No cloud report') : 'No station nearby'}>
+        <Card className="card--metric" headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `~${Math.round((obs.cloudOktas / 8) * 100)} % cloud` : 'No cloud report') : 'No station nearby'}>
           {obs ? (
             <div className="stack-sm">
               <dl className="kv">

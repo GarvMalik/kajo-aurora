@@ -54,7 +54,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
 
   return (
     <div className="sw-grid">
-      <Card eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={verdict}>
+      <Card className="card--metric" eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={verdict}>
         <Sparkline values={samples.map((s) => s.bz ?? null)} zero southwardHint label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
           {summary.summary}
@@ -70,7 +70,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
         </p>
       </Card>
 
-      <Card eyebrow="Planetary Kp (NOAA)" title={kp ? `Kp ${kp.kp.toFixed(1)}` : 'Unavailable'}>
+      <Card className="card--metric" eyebrow="Planetary Kp (NOAA)" title={kp ? `Kp ${kp.kp.toFixed(1)}` : 'Unavailable'}>
         <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
           {kp
             ? kp.kp >= 5

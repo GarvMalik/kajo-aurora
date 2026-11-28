@@ -120,15 +120,41 @@ svg {
 }
 
 .eyebrow {
-  font-size: var(--fs-2xs);
-  font-weight: 600;
+  font-size: var(--type-meta);
+  font-weight: 500;
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--c-text-3);
 }
 
+.t-value {
+  font-size: var(--type-value);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+  color: var(--c-text);
+}
+
+.t-body {
+  font-size: var(--type-body);
+  font-weight: 400;
+  line-height: var(--lh-body);
+  color: var(--c-text-2);
+}
+
+.t-meta {
+  font-size: var(--type-meta);
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+
 .muted {
   color: var(--c-text-2);
+}
+
+p.muted {
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
 }
 
 .subtle {
@@ -184,6 +210,8 @@ svg {
 
 .page-intro {
   color: var(--c-text-2);
+  font-size: var(--type-body);
+  line-height: var(--lh-body);
   max-width: 62ch;
 }
 
