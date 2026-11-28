@@ -244,17 +244,31 @@ export function parseKp(forecast: KpForecastRow[], oneMinute: Kp1mRow[] | null, 
     blocks.push({ time, kp, kind });
   }
   blocks.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-  // Latest valid 1-minute estimate (scan backwards past malformed rows).
-  let estimatedNow: { time: string; kp: number } | null = null;
-  for (let i = (oneMinute?.length ?? 0) - 1; i >= 0 && !estimatedNow; i--) {
-    const r = oneMinute![i];
+  // 1-minute Kp estimates: NOAA resets the estimate to 0 at the start of each 3-hour UTC block
+  // (00, 03, 06 … 21 UTC). Ignore 0 values in the first 30 min of a 3-hour block, and take the
+  // maximum over the last 60 minutes so transient resets never show a false "Kp 0.0".
+  const valid1m: { time: string; ms: number; kp: number }[] = [];
+  for (const r of oneMinute ?? []) {
     const kp = finiteOrNull(r?.estimated_kp);
     if (kp === null || typeof r?.time_tag !== 'string') continue;
+    let time: string;
     try {
-      estimatedNow = { time: noaaTime(r.time_tag), kp };
+      time = noaaTime(r.time_tag);
     } catch {
-      /* skip malformed row */
+      continue;
     }
+    const d = new Date(time);
+    const ms = d.getTime();
+    if (kp === 0 && d.getUTCHours() % 3 === 0 && d.getUTCMinutes() < 30) continue;
+    valid1m.push({ time, ms, kp });
+  }
+  valid1m.sort((a, b) => a.ms - b.ms);
+  let estimatedNow: { time: string; kp: number } | null = null;
+  if (valid1m.length) {
+    const latest = valid1m[valid1m.length - 1]!;
+    const window60 = valid1m.filter((r) => latest.ms - r.ms <= 60 * 60_000);
+    const peak = window60.reduce((best, r) => (r.kp > best.kp ? r : best), latest);
+    estimatedNow = { time: latest.time, kp: peak.kp };
   }
   const lastPredicted = blocks.filter((b) => b.kind === 'predicted').at(-1);
   return {

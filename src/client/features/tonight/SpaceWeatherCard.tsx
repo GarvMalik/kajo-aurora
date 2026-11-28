@@ -5,7 +5,7 @@ import { useApp } from '../../context.ts';
 import { Card, Notice, Pill } from '../../components/ui.tsx';
 import { Sparkline } from '../../components/charts.tsx';
 import { useSpaceWeather } from '../../hooks/useData.ts';
-import { formatDayHM } from '../../../engine/time.ts';
+import { formatDayHM, formatHM } from '../../../engine/time.ts';
 import { ago } from '../../lib/format.ts';
 import { distanceKm } from '../../../engine/geo/geo.ts';
 
@@ -47,6 +47,10 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
   const hot = mags.filter((m) => m.rx !== null && m.rx >= m.threshold);
   const nearest = mags.length ? mags.reduce((a, b) => (distanceKm(place, a) <= distanceKm(place, b) ? a : b)) : null;
   const verdict = solarWindVerdict(summary);
+  // Don't call conditions "Quiet" while a NOAA K≥4 alert from the last 6 hours is active/recent.
+  const recentActiveAlert = alerts.find((a) => now.getTime() - Date.parse(a.issued) <= 6 * 3600_000 && /k-index of [4-9]|geomagnetic storm/i.test(a.title));
+  const recentKMatch = recentActiveAlert?.title.match(/k-index of (\d)/i);
+  const recentKLabel = recentKMatch ? `K${recentKMatch[1]} alert` : 'geomagnetic alert';
 
   return (
     <div className="sw-grid">
@@ -73,14 +77,16 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
               ? 'Geomagnetic storm conditions.'
               : kp.kp >= 4
                 ? 'Active geomagnetic conditions.'
-                : kp.kp >= 2
-                  ? 'Unsettled to quiet conditions.'
-                  : 'Quiet geomagnetic conditions.'
+                : recentActiveAlert
+                  ? `Recently active (${recentKLabel} at ${formatHM(recentActiveAlert.issued, place.timezone)}).`
+                  : kp.kp >= 2
+                    ? 'Unsettled to quiet conditions.'
+                    : 'Quiet geomagnetic conditions.'
             : 'Kp data could not be retrieved.'}{' '}
           Kp is a global 3-hour index; it is only a rough guide for any single place.
         </p>
         <p className="subtle" style={{ fontSize: 'var(--fs-xs)', marginTop: 'var(--s-3)' }}>
-          {kp?.source === 'estimated-1m' ? 'NOAA 1-minute estimate.' : kp ? 'Current 3-hour block.' : ''}
+          {kp?.source === 'estimated-1m' ? 'NOAA 1-minute estimate (60-min peak).' : kp ? 'Latest 3-hour Kp block.' : ''}
         </p>
       </Card>
 

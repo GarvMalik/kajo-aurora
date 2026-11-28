@@ -126,14 +126,21 @@ export function kpBlockAt(kp: KpData | null, t: Date): { kp: number; kind: strin
   return null;
 }
 
-/** Best estimate of Kp "now": the fresh 1-minute estimate, else the block containing now. */
+/** Best estimate of Kp "now": fresh (≤ 30 min) 1-minute estimate, else latest observed/estimated 3-hour block. */
 export function currentKp(kp: KpData | null, now: Date): { kp: number; source: 'estimated-1m' | 'block' } | null {
   if (!kp) return null;
   if (kp.estimatedNow) {
     const age = ageMinutes(kp.estimatedNow.time, now);
-    if (age !== null && age <= PARAMS.freshness.kpNowStaleMin) return { kp: kp.estimatedNow.kp, source: 'estimated-1m' };
+    if (age !== null && age <= Math.min(30, PARAMS.freshness.kpNowStaleMin)) {
+      return { kp: kp.estimatedNow.kp, source: 'estimated-1m' };
+    }
   }
   const b = kpBlockAt(kp, now);
+  if (b && b.kind !== 'predicted') return { kp: b.kp, source: 'block' };
+  const latestNonPredicted = [...kp.blocks]
+    .reverse()
+    .find((x) => x.kind !== 'predicted' && Date.parse(x.time) <= now.getTime() && now.getTime() - Date.parse(x.time) < 6 * 3600_000);
+  if (latestNonPredicted) return { kp: latestNonPredicted.kp, source: 'block' };
   return b ? { kp: b.kp, source: 'block' } : null;
 }
 

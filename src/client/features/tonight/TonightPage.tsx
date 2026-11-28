@@ -31,7 +31,7 @@ export function TonightPage() {
   const [sightingOpen, setSightingOpen] = useState(false);
   const { navigate } = useRouter();
   const swq = useSpaceWeather();
-  const swAlerts = swq.data?.data.alerts.length;
+  const swAlerts = (swq.data?.data.alerts ?? []).filter((a) => now.getTime() - Date.parse(a.issued) <= 12 * 3600_000).length;
 
   if (loading || !outlook) {
     return (

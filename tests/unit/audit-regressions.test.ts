@@ -298,3 +298,37 @@ describe('v5 T1 — morning dawn rollover shows the coming night', () => {
     expect(out.hours.length).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe('v5 T2 — NOAA Kp 1-minute reset at 3-hour UTC boundaries', () => {
+  it('ignores 0.0 reset rows at 06:00/06:01 UTC and preserves 2.33 from 05:59 UTC', () => {
+    const kp = parseKp(
+      [
+        { time_tag: '2026-11-28 00:00:00', kp: 4.0, observed: 'observed' },
+        { time_tag: '2026-11-28 03:00:00', kp: 2.67, observed: 'observed' },
+      ],
+      [
+        { time_tag: '2026-11-28T05:58:00', estimated_kp: 2.1 },
+        { time_tag: '2026-11-28T05:59:00', estimated_kp: 2.33 },
+        { time_tag: '2026-11-28T06:00:00', estimated_kp: 0.0 },
+        { time_tag: '2026-11-28T06:01:00', estimated_kp: 0.0 },
+      ],
+      '2026-11-28T06:02:00.000Z',
+    );
+    expect(kp.estimatedNow?.kp).toBeCloseTo(2.33, 2);
+    expect(kp.estimatedNow?.kp.toFixed(1)).toBe('2.3');
+  });
+  it('falls back to latest observed/estimated 3-hour block when 1-minute estimate is > 30 min old', async () => {
+    const { currentKp } = await import('../../src/engine/aurora/spaceweather.ts');
+    const kp = parseKp(
+      [
+        { time_tag: '2026-11-28 03:00:00', kp: 2.67, observed: 'observed' },
+        { time_tag: '2026-11-28 06:00:00', kp: 1.33, observed: 'predicted' },
+      ],
+      [{ time_tag: '2026-11-28T05:10:00', estimated_kp: 2.33 }],
+      '2026-11-28T06:05:00.000Z',
+    );
+    const cur = currentKp(kp, new Date('2026-11-28T06:05:00.000Z'));
+    expect(cur?.source).toBe('block');
+    expect(cur?.kp).toBeCloseTo(2.67, 2);
+  });
+});
