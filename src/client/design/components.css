@@ -302,6 +302,27 @@
   display: none;
 }
 
+.disclosure > summary > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.disclosure__summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+}
+
+.disclosure__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 500;
+}
+
 .disclosure > summary .chev {
   margin-left: auto;
   flex: none;
@@ -390,6 +411,15 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--s-2) var(--s-4);
   font-size: var(--fs-sm);
+}
+
+.kv--compact {
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--type-meta);
+}
+
+.kv__row {
+  display: contents;
 }
 
 .kv dt {

@@ -27,11 +27,14 @@ export function SpaceWeatherSummaryLine({ spaceWeather }: { spaceWeather: SpaceW
   const kp = currentKp(spaceWeather?.kp ?? null, now);
   const mags = spaceWeather?.magnetometers?.stations ?? [];
   const hot = mags.filter((m) => m.rx !== null && m.rx >= m.threshold).length;
-  const parts = [`Solar wind ${solarWindVerdict(summary).toLowerCase()}`, kp ? `Kp ${kp.kp.toFixed(1)}` : 'Kp —'];
-  if (mags.length) parts.push(hot ? `${hot} station${hot > 1 ? 's' : ''} active` : 'stations quiet');
   return (
-    <span>
-      Live space weather <span className="subtle">· {parts.join(' · ')}</span>
+    <span className="disclosure__summary-row">
+      <span>Live space weather</span>
+      <span className="disclosure__chips">
+        <Pill>Solar wind: {solarWindVerdict(summary).toLowerCase()}</Pill>
+        <Pill>{kp ? `Kp ${kp.kp.toFixed(1)}` : 'Kp —'}</Pill>
+        {mags.length ? <Pill tone={hot ? 'positive' : undefined}>{hot ? `${hot} station${hot > 1 ? 's' : ''} active` : 'Stations quiet'}</Pill> : null}
+      </span>
     </span>
   );
 }
@@ -54,7 +57,7 @@ export function SpaceWeatherCard({ spaceWeather }: { spaceWeather: SpaceWeatherI
 
   return (
     <div className="sw-grid">
-      <Card className="card--metric" eyebrow={`Solar wind${summary.source ? ` · ${summary.source}` : ''}`} title={verdict}>
+      <Card className="card--metric" eyebrow={summary.source ? `Solar wind (${summary.source})` : 'Solar wind'} title={verdict}>
         <Sparkline values={samples.map((s) => s.bz ?? null)} zero southwardHint label="Interplanetary magnetic field Bz, last two hours" color={summary.favourable ? 'var(--c-aurora)' : 'var(--c-ice)'} />
         <p className="muted" style={{ fontSize: 'var(--fs-sm)', marginTop: 'var(--s-2)' }}>
           {summary.summary}

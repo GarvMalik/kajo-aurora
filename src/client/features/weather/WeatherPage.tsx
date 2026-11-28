@@ -85,7 +85,7 @@ export function WeatherPage() {
   return (
     <div className="page">
       <div className="stack-sm">
-        <span className="eyebrow">Weather · {place.name}</span>
+        <span className="eyebrow">Weather, {place.name}</span>
         <h1 className="page-title">Viewing weather</h1>
         <p className="page-intro">
           Clouds decide most aurora nights. Kajo compares several weather models and the nearest station observation rather than trusting any single forecast.

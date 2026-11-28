@@ -91,8 +91,8 @@ export function ComparePreview() {
                   {RECOMMENDATION_LABEL[r.outlook.recommendation]}
                 </span>
                 <CategoryMeter category={r.outlook.probability.kind === 'category' ? r.outlook.probability.category : 'unknown'} label={false} />
-                <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                  {ACTIVITY_LABEL[r.outlook.dimensions.activity.level as keyof typeof ACTIVITY_LABEL] ?? '—'} activity · {r.outlook.dimensions.sky.label.toLowerCase()}
+                <span className="t-meta">
+                  {ACTIVITY_LABEL[r.outlook.dimensions.activity.level as keyof typeof ACTIVITY_LABEL] ?? '—'} activity, {r.outlook.dimensions.sky.label.toLowerCase()}
                 </span>
               </>
             ) : (
@@ -147,18 +147,21 @@ export function ComparePage() {
                   <span className="compare-tile__name">
                     {order === 'best' && o ? <span className="subtle tabular">{rank + 1}. </span> : null}
                     {p.name}
-                    {p.id === place.id ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}> · current</span> : null}
+                    {p.id === place.id ? <span className="t-meta"> (current)</span> : null}
                   </span>
                   {o ? <span className="compare-tile__rec" data-rec={o.recommendation}>{RECOMMENDATION_LABEL[o.recommendation]}</span> : null}
                 </span>
                 {o ? (
                   <>
                     <CategoryMeter category={o.probability.kind === 'category' ? o.probability.category : 'unknown'} label={false} />
-                    <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                      {o.dimensions.activity.label} · {pct(peak?.sky.effectiveCloud)} cloud
-                      {o.bestWindow ? ` · best ${formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone)}` : ''}
-                      {c ? ` · ${temp(c.temperature)}` : ''}
+                    <span className="t-meta">
+                      {o.dimensions.activity.label}, {pct(peak?.sky.effectiveCloud)} cloud
                     </span>
+                    {o.bestWindow || c ? (
+                      <span className="t-meta">
+                        {[o.bestWindow ? `Best ${formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone)}` : null, c ? temp(c.temperature) : null].filter(Boolean).join(', ')}
+                      </span>
+                    ) : null}
                   </>
                 ) : (
                   <span className="subtle">{failed ? 'Unavailable' : 'Loading…'}</span>

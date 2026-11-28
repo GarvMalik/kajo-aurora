@@ -157,7 +157,7 @@ export function SightingSheet({ open, onClose }: { open: boolean; onClose: () =>
           </>
         ) : null}
         <div className="stack-sm">
-          <span className="eyebrow">When? · {formatHM(new Date(now.getTime() - minutesAgo * 60_000), place.timezone)}</span>
+          <span className="eyebrow">When? ({formatHM(new Date(now.getTime() - minutesAgo * 60_000), place.timezone)})</span>
           <Segmented
             label="When"
             value={earlier ? 'earlier' : String(minutesAgo)}

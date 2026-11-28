@@ -24,10 +24,13 @@ export function CloudGapCard({ compact = false }: { compact?: boolean }) {
             <div key={c.place.id} className="gap-row">
               <div className="stack-sm" style={{ gap: 2 }}>
                 <span style={{ fontWeight: 600 }}>
-                  {c.place.name} <span className="subtle">· {c.distanceKm} km {c.direction}</span>
+                  {c.place.name} <span className="t-meta">({c.distanceKm} km {c.direction})</span>
                 </span>
-                <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                  ≈{c.cloud} % cloud vs {c.homeCloud} % at {place.name} · outlook {categoryLabel(c.category).toLowerCase()}
+                <span className="t-meta">
+                  ≈{c.cloud} % cloud vs {c.homeCloud} % at {place.name}
+                </span>
+                <span className="t-meta">
+                  Outlook: {categoryLabel(c.category).toLowerCase()}
                 </span>
                 <span className="row wrap" style={{ gap: 6 }}>
                   {c.speculative ? <Pill tone="warning">speculative</Pill> : null}

@@ -268,6 +268,27 @@ main {
   }
 }
 
+.app-footer__credits {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-1) var(--s-3);
+}
+
+.app-footer__credits dt {
+  color: var(--c-text-2);
+  font-weight: 600;
+}
+
+.app-footer__credits dd {
+  margin: 0;
+}
+
+.app-footer__links {
+  gap: var(--s-4);
+  align-self: flex-start;
+}
+
 .app-footer a {
   color: var(--c-text-2);
 }

@@ -473,10 +473,12 @@ function activityDimension(h: HourAssessment | null, tz: string): DimensionSumma
         : a.direction === 'low-horizon'
           ? `Low on the ${a.bearing !== null && a.bearing !== undefined ? compassAdjective(a.bearing) : 'northern'} horizon`
           : 'Nothing expected in view';
+  const when = h.horizonHours < 1 ? '' : ` at ${formatHM(h.time, tz)}`;
   return {
     level: a.level,
     label: ACTIVITY_LABEL[a.level],
-    detail: `${h.horizonHours < 1 ? 'Now' : `At ${formatHM(h.time, tz)}`} · ${dir} · ${basisPhrase(h)}`,
+    detail: `${dir}${when}`,
+    source: basisPhrase(h),
     confidence: a.confidence,
   };
 }
@@ -487,11 +489,13 @@ function skyDimension(h: HourAssessment | null, dark: HourAssessment[], tz: stri
   }
   const vals = dark.map((x) => x.sky.effectiveCloud).filter((v): v is number => v !== null);
   const trend =
-    vals.length >= 3 ? (vals[vals.length - 1]! - vals[0]! <= -25 ? 'clearing later' : vals[vals.length - 1]! - vals[0]! >= 25 ? 'clouding over later' : 'little change') : '';
+    vals.length >= 3 ? (vals[vals.length - 1]! - vals[0]! <= -25 ? 'clearing later' : vals[vals.length - 1]! - vals[0]! >= 25 ? 'clouding over later' : '') : '';
+  const when = h.horizonHours < 1 ? '' : ` at ${formatHM(h.time, tz)}`;
+  const extras = [trend, h.sky.agreement === 'disagree' ? 'models disagree' : ''].filter(Boolean).join(', ');
   return {
     level: h.sky.level,
     label: SKY_LABEL[h.sky.level],
-    detail: `${h.horizonHours < 1 ? 'Now' : `At ${formatHM(h.time, tz)}`} · ${pct(h.sky.effectiveCloud)} effective cloud${trend ? ` · ${trend}` : ''}${h.sky.agreement === 'disagree' ? ' · models disagree' : ''}`,
+    detail: `${pct(h.sky.effectiveCloud)} cloud cover${when}${extras ? `, ${extras}` : ''}`,
     confidence: h.sky.confidence,
   };
 }
@@ -511,7 +515,7 @@ function darknessDimension(n: NightOutlook['night'], tz: string): DimensionSumma
   return {
     level: n.hasAstronomicalDarkness ? 'dark' : 'nautical-twilight',
     label,
-    detail: `${span} · Moon ${Math.round(n.moonIlluminationAtMidnight * 100)} %`,
+    detail: `${span}, Moon ${Math.round(n.moonIlluminationAtMidnight * 100)} %`,
     confidence: 'high',
   };
 }

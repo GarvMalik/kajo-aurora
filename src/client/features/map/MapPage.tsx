@@ -249,7 +249,7 @@ export default function MapPage() {
     map.addControl(
       new AttributionControl({
         compact: true,
-        customAttribution: 'Aurora: NOAA SWPC OVATION · Clouds: Open-Meteo (CC BY 4.0)',
+        customAttribution: 'Aurora: NOAA SWPC OVATION | Clouds: Open-Meteo (CC BY 4.0)',
       }),
       'bottom-right',
     );
@@ -533,17 +533,25 @@ export default function MapPage() {
         ) : null}
 
         <div className="map-panel__section">
-          <div className="map-legend">
-            <span className="map-legend__ramp map-legend__ramp--aurora" />
-            <span className="subtle">Aurora oval · faint → strong (contoured)</span>
+          <div className="map-legend-block">
+            <span className="t-meta">Aurora oval (contoured)</span>
+            <span className="map-legend__ramp map-legend__ramp--aurora map-legend__ramp--full" />
+            <span className="map-legend__ends t-meta">
+              <span>Faint</span>
+              <span>Strong</span>
+            </span>
           </div>
-          <div className="map-legend">
-            <span className="map-legend__oktas" aria-hidden="true">
+          <div className="map-legend-block">
+            <span className="t-meta">Cloud cover</span>
+            <span className="map-legend__oktas map-legend__oktas--spread" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--c-bg)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /></svg>
               <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--c-bg)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /><path d="M7 1.5A5.5 5.5 0 0 1 7 12.5Z" fill="var(--viz-cloud-low)" /></svg>
               <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--viz-cloud-low)" stroke="var(--viz-cloud-low)" strokeWidth="1.5" /></svg>
             </span>
-            <span className="subtle">Cloud cover · clear → overcast</span>
+            <span className="map-legend__ends t-meta">
+              <span>Clear</span>
+              <span>Overcast</span>
+            </span>
           </div>
           <div className="map-legend__markers">
             <span className="map-legend__marker">◎ Active place</span>

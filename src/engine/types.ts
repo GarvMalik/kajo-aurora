@@ -356,6 +356,8 @@ export interface DimensionSummary {
   level: string;
   label: string;
   detail: string;
+  /** Optional short source/basis label for tooltips, e.g. "NOAA OVATION nowcast". */
+  source?: string;
   confidence: Confidence;
   /** A meaningfully different value later tonight (e.g. activity rising after midnight). */
   later?: { label: string; time: string; timeLabel: string; confidence: Confidence };

@@ -28,20 +28,20 @@ export function SciencePage() {
       </div>
 
       <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
-        <Card headingLevel={2} eyebrow="A · Aurora activity" title="Space weather at your latitude">
+        <Card headingLevel={2} eyebrow="Aurora activity" title="Space weather at your latitude">
           <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
             The next hour uses NOAA’s OVATION model, driven by solar wind measured ~1.5 million km upstream. We scan every OVATION cell within
             line of sight (up to ~1 000 km) and weight it by how high above your horizon it would appear. In Finland we cross-check with FMI ground
             magnetometers. Later hours use NOAA’s 3-hourly Kp forecast through a statistical oval model.
           </p>
         </Card>
-        <Card headingLevel={2} eyebrow="B · Sky visibility" title="Clouds, fog and precipitation">
+        <Card headingLevel={2} eyebrow="Sky visibility" title="Clouds, fog and precipitation">
           <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
             Up to four weather models (MET Norway MEPS 2.5 km, MET Nordic 1 km, ECMWF, ICON) plus the nearest FMI station. Low and mid cloud count fully;
             thin high cloud counts {Math.round(PARAMS.clouds.highCloudOpacity * 100)} %. Model disagreement lowers confidence instead of being averaged away.
           </p>
         </Card>
-        <Card headingLevel={2} eyebrow="C · Darkness" title="Twilight and moonlight">
+        <Card headingLevel={2} eyebrow="Darkness" title="Twilight and moonlight">
           <p className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
             Calculated precisely for your coordinates (astronomy-engine). Aurora becomes visible once the Sun is about 6° below the horizon and the sky is
             fully usable from about 15° below. A bright, high Moon reduces the outlook by up to {Math.round(PARAMS.darkness.moonMaxPenalty * 100)} %.

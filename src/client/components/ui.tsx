@@ -120,7 +120,7 @@ export function SourceChips({ sources, now }: { sources: SourceStatus[]; now: Da
         <li key={s.id} className="source-chip" data-state={s.state} title={(s.notes ?? []).join(' ')}>
           <span className="dot" aria-hidden="true" />
           <span>{s.label}</span>
-          <span className="subtle">· {sourceFreshness(s, now)}</span>
+          <span className="subtle">{sourceFreshness(s, now)}</span>
           {s.state !== 'ok' ? <span className="visually-hidden">({s.state})</span> : null}
         </li>
       ))}

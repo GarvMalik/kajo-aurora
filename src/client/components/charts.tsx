@@ -3,14 +3,14 @@ import type { HourAssessment, HourCategory, KpPoint } from '../../engine/types.t
 import { formatDay, formatHM } from '../../engine/time.ts';
 import { categoryLabel, categoryRankOf, pct } from '../lib/format.ts';
 
-/** Category → CSS colour variable. */
+/** Map a category to its CSS colour variable. */
 export function categoryColor(c: HourCategory): string {
   if (c === 'too-bright') return 'var(--cat-bright)';
   const r = categoryRankOf(c);
   return r < 0 ? 'var(--c-line-2)' : `var(--cat-${r})`;
 }
 
-/** Background for an hour column from the Sun's altitude (day → twilight → night). */
+/** Background for an hour column from the Sun's altitude (day to twilight to night). */
 export function skyShade(sunAlt: number): string {
   if (sunAlt > -0.8) return 'var(--viz-day)';
   if (sunAlt > -6) return 'color-mix(in srgb, var(--viz-day) 60%, var(--viz-twilight))';
@@ -157,7 +157,7 @@ export function NightTimeline({
     {
       key: 'outlook',
       label: 'Outlook',
-      sub: 'bar height = chance',
+      sub: 'Taller bars show better chances',
       height: 68,
       topAxis: 'High',
       bottomAxis: 'Low',
@@ -197,7 +197,7 @@ export function NightTimeline({
     {
       key: 'activity',
       label: 'Aurora activity',
-      sub: 'solid: nowcast · dashed: 3h Kp',
+      sub: 'Solid: nowcast, dashed: 3h Kp',
       height: 58,
       topAxis: 'High',
       bottomAxis: 'Quiet',
@@ -231,7 +231,7 @@ export function NightTimeline({
     {
       key: 'clouds',
       label: 'Cloud cover',
-      sub: `${modelIds.length} model${modelIds.length === 1 ? '' : 's'} · stripes = spread`,
+      sub: `${modelIds.length} model${modelIds.length === 1 ? '' : 's'}, stripes show spread`,
       height: 76,
       topAxis: '100% overcast',
       midAxis: '50%',
@@ -279,7 +279,7 @@ export function NightTimeline({
     {
       key: 'dark',
       label: 'Darkness & Moon',
-      sub: 'pattern = sky · dashed = Moon',
+      sub: 'Pattern shows sky, dashed line is Moon',
       height: 48,
       topAxis: 'Moon high',
       bottomAxis: 'Horizon',
@@ -532,7 +532,7 @@ export function Sparkline({
       {zero ? (
         <div className="spark__meta subtle tabular" aria-hidden="true">
           <span>−2 h</span>
-          {southwardHint ? <span>↓ below 0 nT = favourable</span> : <span>0</span>}
+          {southwardHint ? <span>Below the line is favourable</span> : <span>0</span>}
           <span>now</span>
         </div>
       ) : null}

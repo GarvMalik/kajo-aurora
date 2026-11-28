@@ -4,7 +4,7 @@ import type { HourAssessment, NightOutlook } from '../../../engine/types.ts';
 import { formatDay, formatHM, formatWindow } from '../../../engine/time.ts';
 import { ACTIVITY_LABEL, RECOMMENDATION_LABEL, SKY_LABEL } from '../../../engine/outlook.ts';
 import { compassWord } from '../../../engine/geo/geo.ts';
-import { Card, ConfidenceBadge, Pill, Section, Skeleton } from '../../components/ui.tsx';
+import { Card, ConfidenceBadge, Disclosure, Pill, Section, Skeleton } from '../../components/ui.tsx';
 import { KpBars, NightTimeline } from '../../components/charts.tsx';
 import { pct, temp, categoryLabel, formatWind } from '../../lib/format.ts';
 import { Icon } from '../../components/Icon.tsx';
@@ -60,7 +60,7 @@ export function ForecastPage() {
   return (
     <div className="page">
       <div className="stack-sm">
-        <span className="eyebrow">Forecast · {place.name}</span>
+        <span className="eyebrow">Forecast, {place.name}</span>
         <h1 className="page-title">Hour by hour</h1>
         <p className="page-intro">
           Explore how aurora activity, clouds and darkness combine through the night. Precision follows the data: activity beyond the next few hours comes from
@@ -76,7 +76,7 @@ export function ForecastPage() {
         {night === 'tomorrow' ? <Pill tone="warning" icon="clock">Longer-range: lower confidence</Pill> : null}
         {o?.bestWindow && o.hours.some((h) => h.time === o.bestWindow!.peak) && selTime !== o.bestWindow.peak ? (
           <button type="button" className="btn btn--sm" onClick={() => setSelTime(o.bestWindow!.peak)}>
-            <Icon name="sparkle" size={16} /> Jump to peak · {formatHM(o.bestWindow.peak, place.timezone)}
+            <Icon name="sparkle" size={16} /> Jump to peak ({formatHM(o.bestWindow.peak, place.timezone)})
           </button>
         ) : null}
       </div>
@@ -143,7 +143,7 @@ function NightSummary({ o }: { o: NightOutlook }) {
             <dt>Sunset</dt>
             <dd>{n.sunset ? formatHM(n.sunset, tz) : n.polarNight ? 'polar night' : '—'}</dd>
             <dt title="Nautical dusk to nautical dawn (Sun more than 12° below the horizon)">Dark enough for aurora</dt>
-            <dd>{n.nauticalDusk ? formatHM(n.nauticalDusk, tz) : '—'} → {n.nauticalDawn ? formatHM(n.nauticalDawn, tz) : '—'}</dd>
+            <dd>{n.nauticalDusk ? formatHM(n.nauticalDusk, tz) : '—'}–{n.nauticalDawn ? formatHM(n.nauticalDawn, tz) : '—'}</dd>
             <dt title="Astronomical night (Sun more than 18° below the horizon)">Fully dark sky</dt>
             <dd>{n.astronomicalDusk && n.astronomicalDawn ? formatWindow(n.astronomicalDusk, n.astronomicalDawn, tz) : n.hasAstronomicalDarkness ? 'all night' : 'none'}</dd>
             <dt>Sunrise</dt>
@@ -173,50 +173,64 @@ function HourDetail({ h, o }: { h: HourAssessment; o: NightOutlook }) {
   const c = comfortAt(weather, new Date(h.time), now);
   const windText = formatWind(c.windSpeed, c.windGust, c.windDirection, prefs.windUnit);
   return (
-    <Card className="hour-detail" eyebrow={`${formatHM(h.time, tz)}–${formatHM(Date.parse(h.time) + 3600_000, tz)} · ${h.horizonHours < 1 ? 'now' : `in ${Math.round(h.horizonHours)} h`}`} title={categoryLabel(h.category)}>
+    <Card className="hour-detail" eyebrow={`${formatHM(h.time, tz)}–${formatHM(Date.parse(h.time) + 3600_000, tz)}, ${h.horizonHours < 1 ? 'now' : `in ${Math.round(h.horizonHours)} h`}`} title={categoryLabel(h.category)}>
       <div className="grid-3">
         <div className="stack-sm">
-          <span className="eyebrow">Aurora activity</span>
-          <strong>{ACTIVITY_LABEL[h.activity.level]}</strong>
-          <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }} title={BASIS_LABEL[h.activity.basis]?.tech}>
+          <span className="t-meta">Aurora activity</span>
+          <strong className="hour-detail__value">{ACTIVITY_LABEL[h.activity.level]}</strong>
+          <span className="t-meta" title={BASIS_LABEL[h.activity.basis]?.tech}>
             {BASIS_LABEL[h.activity.basis]?.text}
           </span>
           {h.activity.direction !== 'none' ? (
-            <span className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
+            <span className="t-body">
               {h.activity.direction === 'overhead' ? 'Possibly overhead' : `Look ${h.activity.bearing !== null && h.activity.bearing !== undefined ? compassWord(h.activity.bearing) : 'north'}${h.activity.direction === 'low-horizon' ? ', low on the horizon' : ''}`}
             </span>
           ) : null}
           <ConfidenceBadge level={h.activity.confidence} />
         </div>
         <div className="stack-sm">
-          <span className="eyebrow">Sky</span>
-          <strong>
-            {SKY_LABEL[h.sky.level]} · {pct(h.sky.effectiveCloud)}
-          </strong>
-          <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-            Low {pct(h.sky.lowCloud)} · mid {pct(h.sky.midCloud)} · high {pct(h.sky.highCloud)}
-          </span>
+          <span className="t-meta">Sky</span>
+          <strong className="hour-detail__value">{SKY_LABEL[h.sky.level]}</strong>
+          <span className="t-body">{pct(h.sky.effectiveCloud)} effective cloud</span>
+          <dl className="kv kv--compact">
+            <dt>Low</dt>
+            <dd>{pct(h.sky.lowCloud)}</dd>
+            <dt>Mid</dt>
+            <dd>{pct(h.sky.midCloud)}</dd>
+            <dt>High</dt>
+            <dd>{pct(h.sky.highCloud)}</dd>
+          </dl>
           {h.sky.perModel.length > 1 ? (
-            <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-              {h.sky.perModel.map((m) => `${m.label.split(' (')[0]}: ${m.effectiveCloud} %`).join(' · ')}
-            </span>
+            <Disclosure summary="By model">
+              <dl className="kv kv--compact">
+                {h.sky.perModel.map((m) => (
+                  <div key={m.id} className="kv__row">
+                    <dt>{m.label.split(' (')[0]}</dt>
+                    <dd>{m.effectiveCloud === null ? '—' : `${m.effectiveCloud} %`}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Disclosure>
           ) : null}
           <ConfidenceBadge level={h.sky.confidence} />
         </div>
         <div className="stack-sm">
-          <span className="eyebrow">Darkness & comfort</span>
-          <strong>{darknessPhrase(h.darkness.sunAltitude)}</strong>
-          <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-            Sun {Math.round(h.darkness.sunAltitude)}° · Moon {h.darkness.moon.altitude > 0 ? `${Math.round(h.darkness.moon.altitude)}° up, ${Math.round(h.darkness.moon.illumination * 100)} % lit` : 'below horizon'}
-          </span>
-          <span className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
-            {temp(c.temperature)} (feels like {temp(c.feelsLike)})
-          </span>
-          {windText ? (
-            <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-              Wind {windText}
-            </span>
-          ) : null}
+          <span className="t-meta">Darkness & comfort</span>
+          <strong className="hour-detail__value">{darknessPhrase(h.darkness.sunAltitude)}</strong>
+          <dl className="kv kv--compact">
+            <dt>Sun</dt>
+            <dd>{Math.round(h.darkness.sunAltitude)}°</dd>
+            <dt>Moon</dt>
+            <dd>{h.darkness.moon.altitude > 0 ? `${Math.round(h.darkness.moon.altitude)}° up, ${Math.round(h.darkness.moon.illumination * 100)} % lit` : 'Below horizon'}</dd>
+            <dt>Temperature</dt>
+            <dd>{temp(c.temperature)} (feels {temp(c.feelsLike)})</dd>
+            {windText ? (
+              <>
+                <dt>Wind</dt>
+                <dd>{windText}</dd>
+              </>
+            ) : null}
+          </dl>
         </div>
       </div>
       {h.favourability !== null ? (

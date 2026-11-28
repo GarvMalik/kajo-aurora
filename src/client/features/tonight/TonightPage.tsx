@@ -53,14 +53,13 @@ export function TonightPage() {
   const live = sources.filter((x) => x.state === 'ok').length;
   const dataProblem = outlook.staleInputsExcluded || sources.some((x) => x.state === 'unavailable' || x.state === 'stale') || (weather && weather.models.length === 0);
   const newest = Math.max(0, ...sources.map((x) => Date.parse(x.fetchedAt ?? '') || 0));
-  const dataLine = `${newest ? `updated ${ago(newest, now)} · ` : ''}${live}/${sources.length} sources live`;
 
   return (
     <div className="page tonight">
       <Hero outlook={outlook} now={now} onChangePlace={openLocation} onLogSighting={() => setSightingOpen(true)} />
       <Dimensions outlook={outlook} />
 
-      <Card className="night-card" headingLevel={2} eyebrow={`${formatDay(outlook.night.windowStart, place.timezone)} → ${formatDay(outlook.night.windowEnd, place.timezone)}`} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
+      <Card className="night-card" headingLevel={2} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
         <NightStrip
           hours={outlook.hours}
           tz={place.timezone}
@@ -69,13 +68,13 @@ export function TonightPage() {
           onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)}
         />
         <div className="legend" style={{ marginTop: 'var(--s-3)' }}>
-          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Bar height = viewing chance</span>
-          <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Stripes = cloud cover</span>
+          <span className="legend__item"><span className="legend__swatch" style={{ background: 'var(--cat-4)' }} />Viewing chance</span>
+          <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Cloud cover</span>
           <span className="legend__item"><span className="legend__swatch legend__swatch--twilight" />Twilight</span>
           <span className="legend__item"><span className="legend__swatch legend__swatch--dark" />Dark sky</span>
           {outlook.bestWindow ? <span className="legend__item">★ Peak hour</span> : null}
-          <span className="legend__item subtle">Tap any hour for details</span>
         </div>
+        <p className="t-meta" style={{ marginTop: 'var(--s-2)' }}>Tap an hour for details.</p>
       </Card>
 
       <div className="grid-2 tonight__grid" style={{ marginTop: 'var(--s-4)' }}>
@@ -115,12 +114,14 @@ export function TonightPage() {
             icon="layers"
             defaultOpen={!!dataProblem}
             summary={
-              <span>
-                Data behind this forecast <span className="subtle">· {dataLine}</span>
+              <span className="disclosure__summary-row">
+                <span>Data behind this forecast</span>
+                <Pill tone={dataProblem ? 'warning' : undefined}>{live} of {sources.length} sources live</Pill>
               </span>
             }
           >
-            <div className="row wrap" style={{ justifyContent: 'flex-end', marginBottom: 'var(--s-3)' }}>
+            <div className="row wrap" style={{ justifyContent: 'space-between', marginBottom: 'var(--s-3)' }}>
+              {newest ? <span className="t-meta">Updated {ago(newest, now)}</span> : <span />}
               <Link to="/science" className="btn btn--sm">How we calculate this</Link>
             </div>
             <SourceChips sources={sources} now={now} />
@@ -224,12 +225,12 @@ function Dimensions({ outlook }: { outlook: NightOutlook }) {
             <p className="dim__later">
               <Icon name="arrowUp" size={14} style={{ transform: 'rotate(90deg)' }} />
               <span>
-                <strong>{it.dim.later.label}</strong> around {it.dim.later.timeLabel}
-                <span className="subtle"> · {it.dim.later.confidence} confidence</span>
+                <strong>{it.dim.later.label}</strong> around {it.dim.later.timeLabel}{' '}
+                <span className="t-meta">({it.dim.later.confidence} confidence)</span>
               </span>
             </p>
           ) : null}
-          <div className="row" style={{ marginTop: 'auto', paddingTop: 'var(--s-2)', justifyContent: 'space-between' }}>
+          <div className="row" style={{ marginTop: 'auto', paddingTop: 'var(--s-2)', justifyContent: 'space-between' }} title={it.dim.source ? `Based on ${it.dim.source}` : undefined}>
             <ConfidenceBadge level={it.dim.confidence} />
             <span className="visually-hidden">{it.help} Open {it.key === 'sky' ? 'the weather details' : 'the hourly forecast'}.</span>
             <Icon name="chevronRight" size={16} className="dim__chev" />

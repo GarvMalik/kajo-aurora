@@ -281,10 +281,15 @@ function Shell() {
 
       <footer className="app-footer">
         <div className="app-footer__inner">
-          <span>
-            Kajo · Space weather: NOAA SWPC, FMI · Weather: MET Norway, Open-Meteo (CC BY 4.0) · Map © OpenStreetMap contributors, OpenFreeMap
-          </span>
-          <span className="row wrap" style={{ gap: 'var(--s-4)' }}>
+          <dl className="app-footer__credits">
+            <dt>Space weather</dt>
+            <dd>NOAA SWPC, FMI</dd>
+            <dt>Weather</dt>
+            <dd>MET Norway, Open-Meteo (CC BY 4.0)</dd>
+            <dt>Map</dt>
+            <dd>© OpenStreetMap contributors, OpenFreeMap</dd>
+          </dl>
+          <span className="row wrap app-footer__links">
             <Link to="/compare">Compare places</Link>
             <Link to="/science">Methodology & sources</Link>
             <Link to="/privacy">Privacy</Link>
