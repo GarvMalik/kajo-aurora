@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../context.ts';
 import type { HourAssessment, NightOutlook } from '../../../engine/types.ts';
 import { comfortAdvice, comfortAt, currentConditions } from '../../../engine/weather/comfort.ts';
+import { computeNight } from '../../../engine/astro/astronomy.ts';
 import { formatDay, formatHM, formatWindow } from '../../../engine/time.ts';
 import { RECOMMENDATION_LABEL } from '../../../engine/outlook.ts';
 import { Card, CategoryMeter, ConfidenceBadge, Disclosure, Notice, Pill, Skeleton, SourceChips } from '../../components/ui.tsx';
@@ -60,21 +61,27 @@ export function TonightPage() {
       <Dimensions outlook={outlook} />
 
       <Card className="night-card" headingLevel={2} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
-        <NightStrip
-          hours={outlook.hours}
-          tz={place.timezone}
-          currentTime={outlook.current?.time}
-          peakTime={outlook.bestWindow?.peak}
-          onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)}
-        />
-        <div className="legend legend--top">
-          <span className="legend__item"><span className="legend__swatch legend__swatch--cat4" />Viewing chance</span>
-          <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Cloud cover</span>
-          <span className="legend__item"><span className="legend__swatch legend__swatch--twilight" />Twilight</span>
-          <span className="legend__item"><span className="legend__swatch legend__swatch--dark" />Dark sky</span>
-          {outlook.bestWindow ? <span className="legend__item">★ Peak hour</span> : null}
-        </div>
-        <p className="t-meta mt-2">Tap an hour for details.</p>
+        {outlook.hours.length < 3 ? (
+          <ShortNightNotice place={place} windowEnd={outlook.night.windowEnd} />
+        ) : (
+          <>
+            <NightStrip
+              hours={outlook.hours}
+              tz={place.timezone}
+              currentTime={outlook.current?.time}
+              peakTime={outlook.bestWindow?.peak}
+              onSelect={(i) => navigate(`/forecast?h=${encodeURIComponent(outlook.hours[i]!.time)}`)}
+            />
+            <div className="legend legend--top">
+              <span className="legend__item"><span className="legend__swatch legend__swatch--cat4" />Viewing chance</span>
+              <span className="legend__item"><span className="legend__swatch legend__swatch--cloud" />Cloud cover</span>
+              <span className="legend__item"><span className="legend__swatch legend__swatch--twilight" />Twilight</span>
+              <span className="legend__item"><span className="legend__swatch legend__swatch--dark" />Dark sky</span>
+              {outlook.bestWindow ? <span className="legend__item">★ Peak hour</span> : null}
+            </div>
+            <p className="t-meta mt-2">Tap an hour for details.</p>
+          </>
+        )}
       </Card>
 
       <div className="grid-2 tonight__grid">
@@ -141,6 +148,26 @@ export function TonightPage() {
 
       <SightingSheet open={sightingOpen} onClose={() => setSightingOpen(false)} />
     </div>
+  );
+}
+
+function ShortNightNotice({ place, windowEnd }: { place: NightOutlook['place']; windowEnd: string }) {
+  const next = useMemo(() => computeNight(place, new Date(Date.parse(windowEnd) + 2 * 3600_000)), [place, windowEnd]);
+  const nextStart = next.nauticalDusk ?? next.civilDusk ?? (next.hasUsableDarkness ? next.windowStart : null);
+  return (
+    <Notice tone="info" icon="clock">
+      <div className="stack-sm">
+        <span>
+          Tonight’s dark hours are nearly over.
+          {nextStart ? ` Next dark period starts ${formatHM(nextStart, place.timezone)}.` : ''}
+        </span>
+        <div>
+          <Link to="/forecast?night=tomorrow" className="btn btn--sm">
+            Show tomorrow night
+          </Link>
+        </div>
+      </div>
+    </Notice>
   );
 }
 

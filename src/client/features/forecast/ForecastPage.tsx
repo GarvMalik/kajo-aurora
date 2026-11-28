@@ -4,14 +4,14 @@ import type { HourAssessment, NightOutlook } from '../../../engine/types.ts';
 import { formatDay, formatHM, formatWindow } from '../../../engine/time.ts';
 import { ACTIVITY_LABEL, RECOMMENDATION_LABEL, SKY_LABEL } from '../../../engine/outlook.ts';
 import { compassWord } from '../../../engine/geo/geo.ts';
-import { Card, ConfidenceBadge, Disclosure, Pill, Section, Skeleton } from '../../components/ui.tsx';
+import { Card, ConfidenceBadge, Disclosure, Notice, Pill, Section, Skeleton } from '../../components/ui.tsx';
 import { KpBars, NightTimeline } from '../../components/charts.tsx';
 import { pct, temp, categoryLabel, formatWind } from '../../lib/format.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { useHistory, usePreferences } from '../../state/store.ts';
 import { explainChange, nightKey } from './history.ts';
 import { comfortAt } from '../../../engine/weather/comfort.ts';
-import { upcomingMoonQuarters } from '../../../engine/astro/astronomy.ts';
+import { computeNight, upcomingMoonQuarters } from '../../../engine/astro/astronomy.ts';
 
 /** Plain-English source of the activity estimate (technical name in the title tooltip). */
 const BASIS_LABEL: Record<string, { text: string; tech: string }> = {
@@ -34,18 +34,20 @@ function darknessPhrase(sunAltitude: number): string {
 
 export function ForecastPage() {
   const { outlook, tomorrow, place, spaceWeather, now, loading } = useApp();
-  const [night, setNight] = useState<'tonight' | 'tomorrow'>('tonight');
+  const [night, setNight] = useState<'tonight' | 'tomorrow'>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('night') === 'tomorrow' ? 'tomorrow' : 'tonight',
+  );
   const o = night === 'tonight' ? outlook : tomorrow;
   // Selection is tracked by the hour's timestamp, so the minute-by-minute recomputation of
   // the outlook never moves it. It resets only when the place or the night changes.
   const [selTime, setSelTime] = useState<string | null>(null);
   useEffect(() => {
     if (!o) return;
-    // An hour picked on the Tonight strip arrives as ?h=<ISO time>.
-    // Read once, then remove it so switching nights later does not re-apply it.
+    // An hour picked on the Tonight strip arrives as ?h=<ISO time>, or ?night=tomorrow.
+    // Read once, then clean the URL so switching nights later does not re-apply it.
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get('h');
-    if (wanted) window.history.replaceState(window.history.state, '', window.location.pathname);
+    if (wanted || params.has('night')) window.history.replaceState(window.history.state, '', window.location.pathname);
     if (wanted && o.hours.some((h) => h.time === wanted)) {
       setSelTime(wanted);
       return;
@@ -89,13 +91,31 @@ export function ForecastPage() {
         ) : (
           <>
             <Card className="timeline-card" headingLevel={2} title={`${formatDay(o.night.windowStart, place.timezone)} night`}>
-              {o.hours.length ? (
+              {o.hours.length >= 3 ? (
                 <NightTimeline hours={o.hours} tz={place.timezone} selected={Math.min(sel, o.hours.length - 1)} onSelect={setSel} idBase="fc-hour" panelId="fc-hour-panel" />
               ) : (
-                <p className="subtle">No hours to show.</p>
+                <Notice tone="info" icon="clock">
+                  <div className="stack-sm">
+                    <span>
+                      {night === 'tonight' ? 'Tonight’s dark hours are nearly over.' : 'Too few dark hours in this window to plot.'}
+                      {(() => {
+                        const next = computeNight(place, new Date(Date.parse(o.night.windowEnd) + 2 * 3600_000));
+                        const nextStart = next.nauticalDusk ?? next.civilDusk ?? (next.hasUsableDarkness ? next.windowStart : null);
+                        return nextStart ? ` Next dark period starts ${formatHM(nextStart, place.timezone)}.` : '';
+                      })()}
+                    </span>
+                    {night === 'tonight' ? (
+                      <div>
+                        <button type="button" className="btn btn--sm" onClick={() => setNight('tomorrow')}>
+                          Show tomorrow night
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </Notice>
               )}
             </Card>
-            {o.hours[Math.min(sel, o.hours.length - 1)] ? (
+            {o.hours.length >= 3 && o.hours[Math.min(sel, o.hours.length - 1)] ? (
               <div id="fc-hour-panel" role="tabpanel" aria-labelledby={`fc-hour-tab-${Math.min(sel, o.hours.length - 1)}`}>
                 <HourDetail h={o.hours[Math.min(sel, o.hours.length - 1)]!} o={o} />
               </div>
