@@ -32,6 +32,7 @@ export function devicePlace(lat: number, lon: number): Place {
   return {
     id: `device-${rl.toFixed(2)}-${rn.toFixed(2)}`,
     name: near ? `Near ${near.name}` : 'Your location',
+    coordsLabel: formatCoords(rl, rn),
     admin1: near?.admin1,
     country: near?.country ?? 'FI',
     lat: rl,
@@ -45,7 +46,8 @@ export function coordinatePlace(lat: number, lon: number): Place {
   const near = nearestPlace(lat, lon);
   return {
     id: `pt-${lat.toFixed(3)}-${lon.toFixed(3)}`,
-    name: near ? `${formatCoords(lat, lon)} (near ${near.name})` : formatCoords(lat, lon),
+    name: near ? `Near ${near.name}` : 'Picked point',
+    coordsLabel: formatCoords(lat, lon),
     country: near?.country ?? 'FI',
     lat: roundCoord(lat, 0.001),
     lon: roundCoord(lon, 0.001),
@@ -196,7 +198,7 @@ export function LocationSheet({ open, onClose }: { open: boolean; onClose: () =>
           <div className="stack-sm">
             {coordPlace || local.length > 0 ? (
               <ul className="loc-list">
-                {coordPlace ? row(coordPlace, 'Coordinates') : null}
+                {coordPlace ? row(coordPlace, coordPlace.coordsLabel ?? formatCoords(coordPlace.lat, coordPlace.lon)) : null}
                 {local.map((p) => row(p))}
               </ul>
             ) : null}

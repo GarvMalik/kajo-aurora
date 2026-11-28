@@ -23,7 +23,7 @@ import { GuidePage } from './features/guide/GuidePage.tsx';
 import { PrivacyPage } from './features/settings/PrivacyPage.tsx';
 import { useForecastHistoryRecorder } from './features/forecast/history.ts';
 import { useNotificationEngine } from './features/settings/notifications.ts';
-import { ago } from './lib/format.ts';
+import { ago, formatCoords } from './lib/format.ts';
 
 // Retryable lazy loader: React caches a rejected lazy() forever, so a failed (e.g. offline)
 // map chunk could never load again. Each retry creates a fresh lazy component.
@@ -200,7 +200,13 @@ function Shell() {
           <Link to="/" className="app-header__brand" aria-label="Kajo — Tonight">
             <Logo />
           </Link>
-          <button type="button" className="loc-button" onClick={() => setLocOpen(true)} aria-label={`Location: ${place.name}. Change location`}>
+          <button
+            type="button"
+            className="loc-button"
+            onClick={() => setLocOpen(true)}
+            aria-label={`Location: ${place.name}. Change location`}
+            title={`${place.name} (${place.coordsLabel ?? formatCoords(place.lat, place.lon)})`}
+          >
             <Icon name={place.kind === 'device' ? 'locate' : 'pin'} size={16} />
             <span className="loc-button__name">{place.name}</span>
             {place.timezone !== deviceTz ? (

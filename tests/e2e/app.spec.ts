@@ -75,8 +75,10 @@ test.describe('Location', () => {
     await page.goto('/');
     await page.getByRole('button', { name: /Location: Tampere/ }).click();
     await page.getByLabel(/Search places/).fill('68.9, 27.0');
-    await page.getByRole('button', { name: /68\.90°N/ }).first().click();
-    await expect(page.getByRole('button', { name: /Location: 68\.90°N/ })).toBeVisible();
+    await page.getByRole('button', { name: /Near Inari.*68\.90°N/ }).first().click();
+    const locBtn = page.getByRole('button', { name: /Location: Near Inari/ });
+    await expect(locBtn).toBeVisible();
+    await expect(locBtn).toHaveAttribute('title', /68\.90°N 27\.00°E/);
   });
 });
 

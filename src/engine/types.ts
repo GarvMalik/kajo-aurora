@@ -15,6 +15,8 @@ export interface GeoPoint {
 export interface Place extends GeoPoint {
   id: string;
   name: string;
+  /** Formatted coordinates kept separate from `name` for secondary meta and tooltips. */
+  coordsLabel?: string;
   /** Region / province, e.g. "Lapland". */
   admin1?: string;
   /** ISO 3166-1 alpha-2 country code. */

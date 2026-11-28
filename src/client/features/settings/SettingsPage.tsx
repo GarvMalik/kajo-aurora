@@ -116,9 +116,14 @@ export function SettingsPage() {
 
       <Section title="Places" id="places" action={<button type="button" className="btn btn--sm" onClick={openLocation}><Icon name="plus" size={14} /> Add / change</button>}>
         <Card>
-          <p className="muted">
-            Current: <strong>{place.name}</strong> ({formatCoords(place.lat, place.lon)} · {place.timezone})
-          </p>
+          <div className="stack-xs">
+            <p className="muted">
+              Current place: <strong>{place.name}</strong>
+            </p>
+            <p className="t-meta">
+              {place.coordsLabel ?? formatCoords(place.lat, place.lon)} · {place.timezone}
+            </p>
+          </div>
           {prefs.favourites.length ? (
             <ul className="loc-list mt-4">
               {prefs.favourites.map((p) => (

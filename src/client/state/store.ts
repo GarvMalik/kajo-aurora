@@ -89,11 +89,25 @@ export const DEFAULT_PREFERENCES: Preferences = {
   shareReports: false,
 };
 
+const LEGACY_COORD_NEAR_RE = /^(\d+(?:\.\d+)?°[NS]\s+\d+(?:\.\d+)?°[EW])\s+\(near (.+)\)$/;
+const LEGACY_COORD_ONLY_RE = /^(\d+(?:\.\d+)?°[NS]\s+\d+(?:\.\d+)?°[EW])$/;
+
+function normalizePlace(p: Place): Place {
+  const mNear = LEGACY_COORD_NEAR_RE.exec(p.name);
+  if (mNear) return { ...p, name: `Near ${mNear[2]}`, coordsLabel: p.coordsLabel ?? mNear[1] };
+  const mOnly = LEGACY_COORD_ONLY_RE.exec(p.name);
+  if (mOnly) return { ...p, name: 'Picked point', coordsLabel: p.coordsLabel ?? mOnly[1] };
+  return p;
+}
+
 export const preferences = createStore<Preferences>('kajo.preferences.v1', DEFAULT_PREFERENCES, (raw) => {
   const r = (raw ?? {}) as Partial<Preferences>;
   return {
     ...DEFAULT_PREFERENCES,
     ...r,
+    activePlace: r.activePlace ? normalizePlace(r.activePlace) : null,
+    favourites: (r.favourites ?? []).map(normalizePlace),
+    recent: (r.recent ?? []).map(normalizePlace),
     notifications: { ...DEFAULT_PREFERENCES.notifications, ...(r.notifications ?? {}), triggers: { ...DEFAULT_PREFERENCES.notifications.triggers, ...(r.notifications?.triggers ?? {}) } },
   };
 });

@@ -28,7 +28,7 @@ const FACTOR_ICON: Record<string, IconName> = {
 };
 
 export function TonightPage() {
-  const { outlook, loading, place, now, sources, errors, weather, spaceWeather, openLocation } = useApp();
+  const { outlook, loading, place, now, sources, errors, weather, spaceWeather } = useApp();
   const [sightingOpen, setSightingOpen] = useState(false);
   const { navigate } = useRouter();
   const swq = useSpaceWeather();
@@ -56,7 +56,7 @@ export function TonightPage() {
 
   return (
     <div className="page tonight">
-      <Hero outlook={outlook} now={now} onChangePlace={openLocation} onLogSighting={() => setSightingOpen(true)} />
+      <Hero outlook={outlook} now={now} onLogSighting={() => setSightingOpen(true)} />
       <Dimensions outlook={outlook} />
 
       <Card className="night-card" headingLevel={2} title="Through the night" action={<Link to="/forecast" className="btn btn--sm">Hourly detail <Icon name="chevronRight" size={14} /></Link>}>
@@ -144,7 +144,7 @@ export function TonightPage() {
   );
 }
 
-function Hero({ outlook, now, onChangePlace, onLogSighting }: { outlook: NightOutlook; now: Date; onChangePlace: () => void; onLogSighting: () => void }) {
+function Hero({ outlook, now, onLogSighting }: { outlook: NightOutlook; now: Date; onLogSighting: () => void }) {
   const tz = outlook.place.timezone;
   const tone = RECOMMENDATION_TONE[outlook.recommendation];
   const best = outlook.bestWindow;
@@ -153,12 +153,7 @@ function Hero({ outlook, now, onChangePlace, onLogSighting }: { outlook: NightOu
     <section className="hero" data-tone={tone} aria-labelledby="hero-title">
       <div className="hero__glow" aria-hidden="true" />
       <div className="hero__inner">
-        <div className="row wrap" style={{ gap: '6px' }}>
-          <span className="eyebrow">Tonight · {formatDay(now, tz)} ·</span>
-          <button type="button" className="link-btn eyebrow" onClick={onChangePlace} style={{ textTransform: 'none', letterSpacing: 0 }}>
-            {outlook.place.name}
-          </button>
-        </div>
+        <span className="eyebrow">Tonight · {formatDay(now, tz)}</span>
         <div className="hero__badge" data-tone={tone}>
           {RECOMMENDATION_LABEL[outlook.recommendation]}
         </div>
