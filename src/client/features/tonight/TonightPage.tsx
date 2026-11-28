@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../context.ts';
 import type { HourAssessment, NightOutlook } from '../../../engine/types.ts';
-import { comfortAt } from '../../../engine/weather/comfort.ts';
+import { comfortAdvice, comfortAt, currentConditions } from '../../../engine/weather/comfort.ts';
 import { formatDay, formatHM, formatWindow } from '../../../engine/time.ts';
 import { RECOMMENDATION_LABEL } from '../../../engine/outlook.ts';
 import { Card, CategoryMeter, ConfidenceBadge, Disclosure, Notice, Pill, Skeleton, SourceChips } from '../../components/ui.tsx';
 import { Icon, type IconName } from '../../components/Icon.tsx';
 import { NightStrip } from '../../components/charts.tsx';
 import { Link, useRouter } from '../../lib/router.tsx';
-import { RECOMMENDATION_TONE, ago, pct, temp } from '../../lib/format.ts';
+import { RECOMMENDATION_TONE, ago, formatWind, pct, temp } from '../../lib/format.ts';
+import { usePreferences } from '../../state/store.ts';
 import { CloudGapCard } from '../cloudgap/CloudGapCard.tsx';
 import { SpaceWeatherCard, SpaceWeatherSummaryLine } from './SpaceWeatherCard.tsx';
 import { useSpaceWeather } from '../../hooks/useData.ts';
@@ -286,33 +287,65 @@ function WhyCard({ outlook }: { outlook: NightOutlook }) {
 
 function ComfortCard({ outlook }: { outlook: NightOutlook }) {
   const { weather, now } = useApp();
+  const prefs = usePreferences();
   const { navigate } = useRouter();
   const focus: HourAssessment | null = useMemo(() => {
     const peak = outlook.bestWindow ? outlook.hours.find((h) => h.time === outlook.bestWindow!.peak) : null;
     return peak ?? outlook.current ?? outlook.hours.find((h) => h.category !== 'too-bright') ?? outlook.hours[0] ?? null;
   }, [outlook]);
   if (!focus) return null;
-  const c = comfortAt(weather, new Date(focus.time), now);
+  // Use live interpolated / nearby-observed currentConditions when showing "now" (or when no later peak is set),
+  // so Tonight and Weather always agree on the current temperature and wind.
+  const isNow = focus === outlook.current || !outlook.bestWindow;
+  const cur = isNow ? currentConditions(weather, weather?.observation ?? null, now) : null;
+  const fc = comfortAt(weather, new Date(focus.time), now);
+  const temperature = cur?.temperature ?? fc.temperature;
+  const feelsLike = cur?.feelsLike ?? fc.feelsLike;
+  const windSpeed = cur?.windSpeed ?? fc.windSpeed;
+  const windGust = cur?.windGust ?? fc.windGust;
+  const windDirection = cur?.windDirection ?? fc.windDirection;
+  const advice = isNow && cur ? comfortAdvice({ ...cur, precipitation: fc.precipitation, snowfall: fc.snowfall }) : { severity: fc.severity, messages: fc.messages };
+  const windText = formatWind(windSpeed, windGust, windDirection, prefs.windUnit);
+  const sourceLine =
+    isNow && cur?.source && cur.observedAt
+      ? cur.sourceKind === 'observed'
+        ? `${cur.source}, ${ago(cur.observedAt, now)}`
+        : `${cur.source}, ${formatHM(cur.observedAt, outlook.place.timezone)}`
+      : null;
+
   return (
- <Card headingLevel={2} title={`Outdoors around ${formatHM(focus.time, outlook.place.timezone)}`} eyebrow="Comfort" action={<button type="button" className="btn btn--sm" onClick={() => navigate('/weather')}>Weather</button>}>
-      {c.temperature === null ? (
+    <Card
+      headingLevel={2}
+      title={isNow ? 'Outdoors now' : `Outdoors around ${formatHM(focus.time, outlook.place.timezone)}`}
+      action={
+        <button type="button" className="btn btn--sm" onClick={() => navigate('/weather')}>
+          Weather
+        </button>
+      }
+    >
+      {temperature === null ? (
         <p className="subtle">Weather data unavailable.</p>
       ) : (
         <div className="stack-sm">
           <div className="comfort">
-            <span className="comfort__temp tabular">{temp(c.temperature)}</span>
-            <span className="muted">feels like {temp(c.feelsLike)}</span>
-            {c.windGust !== null ? <Pill icon="wind">gusts {Math.round(c.windGust)} m/s</Pill> : null}
+            <span className="comfort__temp tabular">{temp(temperature)}</span>
+            <span className="muted">Feels like {temp(feelsLike)}</span>
+          </div>
+          <div className="row wrap" style={{ gap: 'var(--s-2)' }}>
+            {windText ? <Pill icon="wind">Wind {windText}</Pill> : null}
             {focus.sky.effectiveCloud !== null ? <Pill icon="cloud">{pct(focus.sky.effectiveCloud)} cloud</Pill> : null}
           </div>
-          <ul className="reason-list">
-            {c.messages.map((m, i) => (
-              <li key={i} className="reason" data-tone={c.severity === 'harsh' ? 'warning' : 'neutral'}>
-                <Icon name="thermometer" className="reason__icon" />
-                <span>{m}</span>
-              </li>
-            ))}
-          </ul>
+          {advice.messages.length ? (
+            <ul className="reason-list">
+              {advice.messages.map((m, i) => (
+                <li key={i} className="reason" data-tone={advice.severity === 'harsh' ? 'warning' : 'neutral'}>
+                  <Icon name="thermometer" className="reason__icon" />
+                  <span>{m}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {sourceLine ? <p className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{sourceLine}</p> : null}
         </div>
       )}
     </Card>

@@ -6,9 +6,9 @@ import { ACTIVITY_LABEL, RECOMMENDATION_LABEL, SKY_LABEL } from '../../../engine
 import { compassWord } from '../../../engine/geo/geo.ts';
 import { Card, ConfidenceBadge, Pill, Section, Skeleton } from '../../components/ui.tsx';
 import { KpBars, NightTimeline } from '../../components/charts.tsx';
-import { pct, temp, categoryLabel } from '../../lib/format.ts';
+import { pct, temp, categoryLabel, formatWind } from '../../lib/format.ts';
 import { Icon } from '../../components/Icon.tsx';
-import { useHistory } from '../../state/store.ts';
+import { useHistory, usePreferences } from '../../state/store.ts';
 import { explainChange, nightKey } from './history.ts';
 import { comfortAt } from '../../../engine/weather/comfort.ts';
 import { upcomingMoonQuarters } from '../../../engine/astro/astronomy.ts';
@@ -168,8 +168,10 @@ function NightSummary({ o }: { o: NightOutlook }) {
 
 function HourDetail({ h, o }: { h: HourAssessment; o: NightOutlook }) {
   const { weather, now } = useApp();
+  const prefs = usePreferences();
   const tz = o.place.timezone;
   const c = comfortAt(weather, new Date(h.time), now);
+  const windText = formatWind(c.windSpeed, c.windGust, c.windDirection, prefs.windUnit);
   return (
     <Card className="hour-detail" eyebrow={`${formatHM(h.time, tz)}–${formatHM(Date.parse(h.time) + 3600_000, tz)} · ${h.horizonHours < 1 ? 'now' : `in ${Math.round(h.horizonHours)} h`}`} title={categoryLabel(h.category)}>
       <div className="grid-3">
@@ -208,8 +210,13 @@ function HourDetail({ h, o }: { h: HourAssessment; o: NightOutlook }) {
             Sun {Math.round(h.darkness.sunAltitude)}° · Moon {h.darkness.moon.altitude > 0 ? `${Math.round(h.darkness.moon.altitude)}° up, ${Math.round(h.darkness.moon.illumination * 100)} % lit` : 'below horizon'}
           </span>
           <span className="muted" style={{ fontSize: 'var(--fs-sm)' }}>
-            {temp(c.temperature)} (feels {temp(c.feelsLike)}){c.windGust !== null ? ` · gusts ${Math.round(c.windGust)} m/s` : ''}
+            {temp(c.temperature)} (feels like {temp(c.feelsLike)})
           </span>
+          {windText ? (
+            <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
+              Wind {windText}
+            </span>
+          ) : null}
         </div>
       </div>
       {h.favourability !== null ? (

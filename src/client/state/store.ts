@@ -57,6 +57,7 @@ export interface Preferences {
   favourites: Place[];
   recent: Place[];
   nightVision: boolean;
+  windUnit: 'ms' | 'kmh';
   cloudGapRadiusKm: number;
   onboarded: boolean;
   notifications: {
@@ -75,6 +76,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   favourites: [],
   recent: [],
   nightVision: false,
+  windUnit: 'ms',
   cloudGapRadiusKm: 120,
   onboarded: false,
   notifications: {

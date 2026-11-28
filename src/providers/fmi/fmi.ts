@@ -177,9 +177,22 @@ export function parseObservations(xml: string, origin: GeoPoint): WeatherObserva
       presentWeather: pick(row, 'wawa'),
     };
     const prev = latest.get(st.id);
-    // Keep the latest record that actually reports cloud amount, else the latest record.
+    // Keep the latest record that actually reports cloud amount, else the latest record,
+    // preserving recent wind/temperature values if the newest cloud row omitted them.
     if (!prev || (obs.cloudOktas !== null && (prev.cloudOktas === null || obs.time > prev.time)) || (prev.cloudOktas === null && obs.time > prev.time)) {
-      latest.set(st.id, obs);
+      latest.set(st.id, {
+        ...obs,
+        temperature: obs.temperature ?? prev?.temperature ?? null,
+        windSpeed: obs.windSpeed ?? prev?.windSpeed ?? null,
+        windGust: obs.windGust ?? prev?.windGust ?? null,
+      });
+    } else if (prev) {
+      latest.set(st.id, {
+        ...prev,
+        temperature: prev.temperature ?? obs.temperature,
+        windSpeed: prev.windSpeed ?? obs.windSpeed,
+        windGust: prev.windGust ?? obs.windGust,
+      });
     }
   });
   return [...latest.values()].sort((a, b) => a.distanceKm - b.distanceKm);
@@ -198,5 +211,11 @@ export async function fetchNearestObservation(p: GeoPoint, now: Date, opts: Fetc
   });
   const { text } = await fetchText(url, { timeoutMs: 8000, ...opts });
   const list = parseObservations(text, p).filter((o) => o.distanceKm <= 60);
-  return list.find((o) => o.cloudOktas !== null) ?? list[0] ?? null;
+  const chosen = list.find((o) => o.cloudOktas !== null) ?? list[0] ?? null;
+  if (!chosen) return null;
+  if (chosen.windSpeed === null) {
+    const withWind = list.find((o) => o.distanceKm <= 40 && o.windSpeed !== null);
+    if (withWind) return { ...chosen, windSpeed: withWind.windSpeed, windGust: chosen.windGust ?? withWind.windGust };
+  }
+  return chosen;
 }

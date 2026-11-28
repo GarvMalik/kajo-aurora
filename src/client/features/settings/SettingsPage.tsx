@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../../context.ts';
-import { Card, Notice, Pill, Section } from '../../components/ui.tsx';
+import { Card, Notice, Pill, Section, Segmented } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
 import { formatCoords } from '../../lib/format.ts';
@@ -150,6 +150,18 @@ export function SettingsPage() {
             </span>
             <input type="checkbox" checked={prefs.nightVision} onChange={(e) => setNightVision(e.target.checked)} />
           </label>
+          <div className="field" style={{ paddingTop: 'var(--s-3)' }}>
+            <span className="label" id="wind-unit-label">Wind speed unit</span>
+            <Segmented
+              label="Wind speed unit"
+              value={prefs.windUnit}
+              onChange={(windUnit) => preferences.set({ windUnit })}
+              options={[
+                { value: 'ms', label: 'm/s (FMI)' },
+                { value: 'kmh', label: 'km/h' },
+              ]}
+            />
+          </div>
           <div className="field" style={{ paddingTop: 'var(--s-3)' }}>
             <label htmlFor="radius">Cloud-gap search radius: {prefs.cloudGapRadiusKm} km</label>
             <input id="radius" type="range" min={40} max={200} step={10} value={prefs.cloudGapRadiusKm} onChange={(e) => preferences.set({ cloudGapRadiusKm: Number(e.target.value) })} />

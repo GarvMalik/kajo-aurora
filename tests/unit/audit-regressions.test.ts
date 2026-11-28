@@ -332,3 +332,80 @@ describe('v5 T2 — NOAA Kp 1-minute reset at 3-hour UTC boundaries', () => {
     expect(cur?.kp).toBeCloseTo(2.67, 2);
   });
 });
+
+describe('v5 T3 — currentConditions interpolation, nearby FMI observation & unified wind chill', () => {
+  it('linearly interpolates temperature and sustained wind at 08:30 between 08:00 and 09:00', async () => {
+    const { currentConditions, windChill } = await import('../../src/engine/weather/comfort.ts');
+    const base = new Date('2026-11-28T06:00:00.000Z');
+    const wx = weather(base, [{ id: 'om-metno_seamless', cloud: 50 }]);
+    const m = wx.models[0]!;
+    const idx = m.time.indexOf('2026-11-28T06:00:00.000Z');
+    m.temperature![idx] = -4.0;
+    m.temperature![idx + 1] = -2.0;
+    m.windSpeed![idx] = 2.0;
+    m.windSpeed![idx + 1] = 4.0;
+    m.windGust![idx] = 4.0;
+    m.windGust![idx + 1] = 8.0;
+    m.windDirection = m.time.map(() => 10);
+    m.windDirection[idx] = 350;
+    m.windDirection[idx + 1] = 10;
+    const cur = currentConditions(wx, null, new Date('2026-11-28T06:30:00.000Z'));
+    expect(cur.temperature).toBeCloseTo(-3.0, 1);
+    expect(cur.windSpeed).toBeCloseTo(3.0, 1);
+    expect(cur.windGust).toBeCloseTo(6.0, 1);
+    expect(cur.windDirection).toBe(0);
+    expect(cur.feelsLike).toBeCloseTo(windChill(-3.0, 3.0), 1);
+    expect(cur.sourceKind).toBe('forecast');
+  });
+
+  it('uses a nearby fresh FMI station observation (≤ 15 km, ≤ 40 min) for temperature', async () => {
+    const { currentConditions } = await import('../../src/engine/weather/comfort.ts');
+    const now = new Date('2026-11-28T06:30:00.000Z');
+    const wx = weather(new Date('2026-11-28T06:00:00.000Z'), [{ id: 'metno-locationforecast', cloud: 50 }]);
+    const obs = {
+      stationName: 'Tampere Härmälä',
+      stationId: '101118',
+      lat: 61.47,
+      lon: 23.75,
+      distanceKm: 8.2,
+      time: '2026-11-28T06:20:00.000Z',
+      cloudOktas: 8,
+      visibilityM: 50000,
+      temperature: -5.2,
+      windSpeed: 2.5,
+      windGust: 4.5,
+      presentWeather: null,
+    };
+    const cur = currentConditions(wx, obs, now);
+    expect(cur.temperature).toBe(-5.2);
+    expect(cur.sourceKind).toBe('observed');
+    expect(cur.source).toContain('Tampere Härmälä');
+    // Distant (> 15 km) station falls back to interpolated model forecast.
+    const far = currentConditions(wx, { ...obs, distanceKm: 25.8 }, now);
+    expect(far.sourceKind).toBe('forecast');
+  });
+
+  it('parses Open-Meteo windSpeed, windDirection and aligns precipitation to following hour', async () => {
+    const { parsePointForecast } = await import('../../src/providers/openmeteo/openmeteo.ts');
+    const parsed = parsePointForecast(
+      {
+        latitude: 61.5,
+        longitude: 24.2,
+        hourly: {
+          time: ['2026-11-28T06:00:00Z', '2026-11-28T07:00:00Z'],
+          cloud_cover_metno_seamless: [80, 90],
+          temperature_2m_metno_seamless: [-4.3, -4.0],
+          wind_speed_10m_metno_seamless: [2.3, 3.1],
+          wind_gusts_10m_metno_seamless: [4.7, 5.2],
+          wind_direction_10m_metno_seamless: [315, 320],
+          precipitation_metno_seamless: [0.0, 0.6],
+        },
+      },
+      '2026-11-28T06:05:00.000Z',
+    );
+    const m = parsed.series[0]!;
+    expect(m.windSpeed).toEqual([2.3, 3.1]);
+    expect(m.windDirection).toEqual([315, 320]);
+    expect(m.precipitation).toEqual([0.6, null]);
+  });
+});

@@ -2,19 +2,21 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../context.ts';
 import type { WeatherModelSeries } from '../../../engine/types.ts';
 import { effectiveCloud } from '../../../engine/weather/sky.ts';
-import { comfortAt } from '../../../engine/weather/comfort.ts';
+import { comfortAdvice, currentConditions, unifiedFeelsLike } from '../../../engine/weather/comfort.ts';
 import { formatHM } from '../../../engine/time.ts';
 import { Card, ConfidenceBadge, Disclosure, Notice, Pill, Section, Segmented, Skeleton, SourceChips } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { HourlyChart } from '../../components/charts.tsx';
 import { SKY_LABEL } from '../../../engine/outlook.ts';
-import { ago, pct, temp } from '../../lib/format.ts';
+import { ago, convertWind, formatWind, pct, temp, windUnitLabel } from '../../lib/format.ts';
+import { usePreferences } from '../../state/store.ts';
 
 const MODEL_COLORS = ['var(--c-text)', 'var(--c-ice)', 'var(--c-violet)', 'var(--c-amber)', 'var(--c-aurora)'];
 const MODEL_DASHES = [undefined, '6 4', '2 3', '10 3 2 3', '1 5'];
 
 export function WeatherPage() {
   const { weather, place, now, outlook, loading, sources } = useApp();
+  const prefs = usePreferences();
   const [modelId, setModelId] = useState<string>('auto');
   const [span, setSpan] = useState<'night' | '36h'>('night');
 
@@ -56,7 +58,16 @@ export function WeatherPage() {
   const slice = <T,>(a: (T | null)[] | null | undefined) => (a ? a.slice(range.start, range.end) : times.map(() => null));
   const obs = weather?.observation ?? null;
   const focus = outlook?.current ?? outlook?.hours.find((h) => h.category !== 'too-bright') ?? null;
-  const comfort = focus ? comfortAt(weather, new Date(focus.time), now) : null;
+  const cur = currentConditions(weather, obs, now);
+  const advice = comfortAdvice(cur);
+  const windText = formatWind(cur.windSpeed, cur.windGust, cur.windDirection, prefs.windUnit);
+  const wUnit = windUnitLabel(prefs.windUnit);
+  const curSourceLine =
+    cur.source && cur.observedAt
+      ? cur.sourceKind === 'observed'
+        ? `${cur.source}, ${ago(cur.observedAt, now)}`
+        : `${cur.source}, ${formatHM(cur.observedAt, place.timezone)}`
+      : null;
 
   // Effective cloud per model aligned to the primary model's hours (for the comparison chart).
   const modelCloud = models.map((m, k) => ({
@@ -88,10 +99,23 @@ export function WeatherPage() {
       ) : null}
 
       <div className="grid-3" style={{ marginTop: 'var(--s-6)' }}>
-        <Card headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Now (forecast)' : focus ? `Tonight at ${formatHM(focus.time, place.timezone)}` : 'Forecast'} title={focus ? `${pct(focus.sky.effectiveCloud)} cloud` : '—'}>
+        <Card headingLevel={2} eyebrow="Now" title={temp(cur.temperature)}>
+          {cur.temperature !== null ? (
+            <div className="stack-sm">
+              <span className="muted">Feels like {temp(cur.feelsLike)}</span>
+              {windText ? <span className="muted">Wind {windText}</span> : null}
+              {advice.messages.length ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{advice.messages[0]}</span> : null}
+              {curSourceLine ? <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>{curSourceLine}</span> : null}
+            </div>
+          ) : (
+            <p className="subtle">Temperature unavailable.</p>
+          )}
+        </Card>
+        <Card headingLevel={2} eyebrow={focus && focus === outlook?.current ? 'Sky now' : focus ? `Sky at ${formatHM(focus.time, place.timezone)}` : 'Sky'} title={focus ? SKY_LABEL[focus.sky.level] : '—'}>
           {focus ? (
             <div className="stack-sm">
-              <span className="muted">{SKY_LABEL[focus.sky.level]} · models {focus.sky.agreement.replace('-', ' ')}</span>
+              <span className="muted">{pct(focus.sky.effectiveCloud)} cloud cover</span>
+              <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>Models {focus.sky.agreement.replace('-', ' ')}</span>
               <ConfidenceBadge level={focus.sky.confidence} />
             </div>
           ) : (
@@ -101,28 +125,22 @@ export function WeatherPage() {
         <Card headingLevel={2} eyebrow="Observed" title={obs ? (obs.cloudOktas !== null ? `~${Math.round((obs.cloudOktas / 8) * 100)} % cloud` : 'No cloud report') : 'No station nearby'}>
           {obs ? (
             <div className="stack-sm">
-              <span className="muted">
-                FMI · {obs.stationName} ({Math.round(obs.distanceKm)} km){obs.cloudOktas !== null ? ` · ${obs.cloudOktas}/8 oktas` : ''}
-              </span>
+              <dl className="kv">
+                <dt>Station</dt>
+                <dd>{obs.stationName}, {Math.round(obs.distanceKm)} km</dd>
+                <dt>Temperature</dt>
+                <dd>{temp(obs.temperature)}</dd>
+                <dt>Visibility</dt>
+                <dd>{obs.visibilityM !== null ? `${(obs.visibilityM / 1000).toFixed(0)} km` : '—'}</dd>
+              </dl>
               <span className="subtle" style={{ fontSize: 'var(--fs-xs)' }}>
-                {temp(obs.temperature)} · visibility {obs.visibilityM !== null ? `${(obs.visibilityM / 1000).toFixed(0)} km` : '—'} · measured {ago(obs.time, now)}
+                Measured {ago(obs.time, now)}
               </span>
             </div>
           ) : (
             <p className="subtle" style={{ fontSize: 'var(--fs-sm)' }}>
               FMI observations are used when a station within 60 km reports recently.
             </p>
-          )}
-        </Card>
-        <Card headingLevel={2} eyebrow="Comfort" title={comfort?.feelsLike !== null && comfort ? `Feels like ${temp(comfort.feelsLike)}` : '—'}>
-          {comfort?.messages.length ? (
-            <ul className="hour-detail__notes" style={{ marginTop: 0, fontSize: 'var(--fs-sm)', color: 'var(--c-text-2)' }}>
-              {comfort.messages.map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="subtle">—</p>
           )}
         </Card>
       </div>
@@ -226,7 +244,7 @@ export function WeatherPage() {
 
           <Section title="Temperature, wind & precipitation" id="temp">
             <div className="grid-3">
-              <Card headingLevel={3} eyebrow="°C" title="Temperature">
+              <Card headingLevel={3} title="Temperature (°C)">
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
@@ -235,24 +253,29 @@ export function WeatherPage() {
                   label="Temperature and feels-like temperature"
                   series={[
                     { label: 'Temperature', color: 'var(--c-amber)', values: slice(primary.temperature), strokeWidth: 2.3 },
-                    { label: 'Feels like', color: 'var(--c-ice)', values: slice(primary.apparentTemperature), dash: '6 4' },
+                    {
+                      label: 'Feels like',
+                      color: 'var(--c-ice)',
+                      values: slice(primary.temperature).map((t, k) => unifiedFeelsLike(t, slice(primary.windSpeed)[k] ?? null)),
+                      dash: '6 4',
+                    },
                   ]}
                 />
               </Card>
-              <Card headingLevel={3} eyebrow="m/s" title="Wind">
+              <Card headingLevel={3} title={`Wind (${wUnit})`}>
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
-                  unit=" m/s"
+                  unit={` ${wUnit}`}
                   min={0}
-                  label="Wind speed and gusts, metres per second"
+                  label={`Wind speed and gusts, ${wUnit}`}
                   series={[
-                    { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust), strokeWidth: 2.3 },
-                    { label: 'Wind', color: 'var(--c-text-2)', values: slice(primary.windSpeed), dash: '5 4' },
+                    { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust).map((v) => convertWind(v, prefs.windUnit)), strokeWidth: 2.3 },
+                    { label: 'Wind', color: 'var(--c-text-2)', values: slice(primary.windSpeed).map((v) => convertWind(v, prefs.windUnit)), dash: '5 4' },
                   ]}
                 />
               </Card>
-              <Card headingLevel={3} eyebrow="mm/h" title="Precipitation">
+              <Card headingLevel={3} title="Precipitation (mm/h)">
                 <HourlyChart
                   times={times}
                   tz={place.timezone}
@@ -296,9 +319,9 @@ export function WeatherPage() {
                         </td>
                         <td>{primary.fog ? pct(primary.fog[i]) : '—'}</td>
                         <td>{temp(primary.temperature?.[i])}</td>
-                        <td>{temp(primary.apparentTemperature?.[i])}</td>
+                        <td>{temp(unifiedFeelsLike(primary.temperature?.[i] ?? null, primary.windSpeed?.[i] ?? null))}</td>
                         <td>
-                          {primary.windSpeed?.[i] != null ? Math.round(primary.windSpeed[i]!) : '—'} / {primary.windGust?.[i] != null ? Math.round(primary.windGust[i]!) : '—'} m/s
+                          {primary.windSpeed?.[i] != null ? Math.round(convertWind(primary.windSpeed[i], prefs.windUnit)!) : '—'} / {primary.windGust?.[i] != null ? Math.round(convertWind(primary.windGust[i], prefs.windUnit)!) : '—'} {wUnit}
                         </td>
                         <td>{primary.precipitation?.[i] != null ? `${primary.precipitation[i]!.toFixed(1)} mm` : '—'}</td>
                         <td>{primary.precipitationProbability?.[i] != null ? `${Math.round(primary.precipitationProbability[i]!)} %` : '—'}</td>

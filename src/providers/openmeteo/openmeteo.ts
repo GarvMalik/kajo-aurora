@@ -30,7 +30,9 @@ const POINT_VARS = [
   'visibility',
   'temperature_2m',
   'apparent_temperature',
+  'wind_speed_10m',
   'wind_gusts_10m',
+  'wind_direction_10m',
   'precipitation',
   'snowfall',
 ] as const;
@@ -75,6 +77,10 @@ export function parsePointForecast(json: unknown, fetchedAt: string): { series: 
     }
     const layered = m.id !== 'metno_seamless';
     const snowCm = col(h, 'snowfall', m.id);
+    // Open-Meteo precipitation at timestamp t is the preceding hour (t−1..t), whereas MET Norway's
+    // next_1_hours is the following hour (t..t+1). Shift left by 1 so both represent t..t+1.
+    const rawPrecip = col(h, 'precipitation', m.id);
+    const precipitation = rawPrecip ? rawPrecip.map((_, i) => rawPrecip[i + 1] ?? null) : null;
     series.push({
       id,
       label: m.label,
@@ -91,11 +97,11 @@ export function parsePointForecast(json: unknown, fetchedAt: string): { series: 
       temperature: col(h, 'temperature_2m', m.id),
       apparentTemperature: col(h, 'apparent_temperature', m.id),
       humidity: null,
-      windSpeed: null,
       // Open-Meteo returns km/h by default; we request m/s via wind_speed_unit=ms.
+      windSpeed: col(h, 'wind_speed_10m', m.id),
       windGust: col(h, 'wind_gusts_10m', m.id),
-      windDirection: null,
-      precipitation: col(h, 'precipitation', m.id),
+      windDirection: col(h, 'wind_direction_10m', m.id),
+      precipitation,
       precipitationProbability: null,
       snowfall: snowCm,
       symbol: null,
