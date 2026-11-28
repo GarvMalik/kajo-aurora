@@ -156,13 +156,13 @@ test.describe('Data integrity', () => {
     });
     await page.goto('/weather');
     await expect(page.getByText(/Tampere/).first()).toBeVisible();
-    const tampereStation = await page.locator('text=/FMI · /').first().textContent();
+    const tampereStation = await page.locator('dl.kv dd').first().textContent();
     await page.getByRole('button', { name: /Location: Tampere/ }).click();
     await page.getByLabel(/Search places/).fill('Inari');
     await page.getByRole('button', { name: /^Inari/ }).first().click();
     await expect(page.getByRole('button', { name: /Location: Inari/ })).toBeVisible();
     // While Inari's weather is loading, Tampere's station must not be shown.
-    if (tampereStation) await expect(page.getByText(tampereStation, { exact: true })).toHaveCount(0);
+    if (tampereStation) await expect(page.locator('dl.kv dd', { hasText: tampereStation })).toHaveCount(0);
   });
 
   test('the selected forecast hour survives the minute-by-minute refresh (P1-2)', async ({ page }) => {
