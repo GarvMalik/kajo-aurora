@@ -1,6 +1,7 @@
 /* ------------------------------------------------------------------ Card */
 .card {
   position: relative;
+  min-width: 0;
   background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) 2%, transparent), transparent 40%), var(--c-surface);
   border: 1px solid var(--c-line);
   border-radius: var(--r-lg);
