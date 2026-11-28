@@ -79,7 +79,7 @@ export function CategoryMeter({ category, label = true }: { category: HourCatego
   const aria = rank >= 0 ? `Outlook: ${categoryLabel(category)} (${rank + 1} of 5)` : `Outlook: ${categoryLabel(category)}`;
   return (
     <div className="meter-wrap">
-      <div className="meter" data-rank={rank} data-state={category === 'too-bright' ? 'bright' : undefined} role="img" aria-label={aria}>
+      <div className="meter" data-rank={rank} role="img" aria-label={aria}>
         <i />
         <i />
         <i />

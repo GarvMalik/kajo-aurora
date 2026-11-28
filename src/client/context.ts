@@ -6,6 +6,7 @@ export interface AppCtx extends OutlookState {
   place: Place;
   now: Date;
   openLocation: () => void;
+  refreshData: () => Promise<void>;
 }
 
 export const AppContext = createContext<AppCtx | null>(null);

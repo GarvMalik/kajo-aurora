@@ -29,7 +29,7 @@ const FACTOR_ICON: Record<string, IconName> = {
 };
 
 export function TonightPage() {
-  const { outlook, loading, place, now, sources, errors, weather, spaceWeather } = useApp();
+  const { outlook, loading, place, now, sources, errors, weather, spaceWeather, refreshData, isFetching } = useApp();
   const [sightingOpen, setSightingOpen] = useState(false);
   const { navigate } = useRouter();
   const swq = useSpaceWeather();
@@ -129,7 +129,12 @@ export function TonightPage() {
           >
             <div className="row wrap row--between mb-3">
               {newest ? <span className="t-meta">Updated {ago(newest, now)}</span> : <span />}
-              <Link to="/science" className="btn btn--sm">How we calculate this</Link>
+              <div className="row wrap row--tight">
+                <button type="button" className="btn btn--sm" onClick={() => void refreshData()} disabled={isFetching}>
+                  <Icon name="refresh" size={14} /> Refresh data
+                </button>
+                <Link to="/science" className="btn btn--sm">How we calculate this</Link>
+              </div>
             </div>
             <SourceChips sources={sources} now={now} />
             {outlook.staleInputsExcluded ? (

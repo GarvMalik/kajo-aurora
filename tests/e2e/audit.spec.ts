@@ -189,18 +189,28 @@ test.describe('Data integrity', () => {
 });
 
 test.describe('Action feedback (toasts)', () => {
-  test('Refresh confirms the result', async ({ page }) => {
+  test('Refresh confirms the result', async ({ page, isMobile }) => {
     await setup(page);
     await page.goto('/');
     await expect(page.locator('section.hero')).toBeVisible();
-    await page.getByRole('button', { name: /Refresh data/ }).click();
+    if (isMobile) {
+      await page.locator('summary').filter({ hasText: 'Data behind this forecast' }).click();
+      await page.locator('#provenance').getByRole('button', { name: /Refresh data/ }).click();
+    } else {
+      await page.locator('header').getByRole('button', { name: /Refresh data/ }).click();
+    }
     await expect(page.getByRole('status').filter({ hasText: 'Forecast updated' })).toBeVisible();
   });
 
-  test('Refresh reports offline data', async ({ page }) => {
+  test('Refresh reports offline data', async ({ page, isMobile }) => {
     await setup(page, { offlineHeader: true });
     await page.goto('/');
-    await page.getByRole('button', { name: /Refresh data/ }).click();
+    if (isMobile) {
+      await page.locator('summary').filter({ hasText: 'Data behind this forecast' }).click();
+      await page.locator('#provenance').getByRole('button', { name: /Refresh data/ }).click();
+    } else {
+      await page.locator('header').getByRole('button', { name: /Refresh data/ }).click();
+    }
     await expect(page.getByRole('alert').filter({ hasText: /Offline — showing saved data/ })).toBeVisible();
   });
 
@@ -316,5 +326,19 @@ test.describe('Audit v3 — flow and cognitive load', () => {
     await page.getByLabel(/Search places in Finland/).fill('Inari');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: /Location: Inari/ })).toBeVisible();
+  });
+
+  test('opening / at 12:00 local in winter plans the coming night instead of showing Too bright (v5 U1/T1)', async ({ page }) => {
+    await setup(page);
+    // 12:00 EET (10:00 UTC) on 28 Nov — within the recorded 48 h fixture window.
+    await page.clock.setFixedTime(new Date('2026-11-28T10:00:00Z'));
+    await page.goto('/');
+    const hero = page.locator('section.hero');
+    await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(hero).not.toContainText(/Too bright/i);
+    await expect(hero).not.toContainText(/viewing season runs from/i);
+    // Strip must render the coming night's hours (>= 6 dark hours in late November).
+    const cols = page.locator('button.strip__col');
+    expect(await cols.count()).toBeGreaterThanOrEqual(8);
   });
 });

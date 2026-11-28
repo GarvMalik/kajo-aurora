@@ -295,10 +295,6 @@
   background: var(--cat-4);
   border-color: transparent;
 }
-.meter[data-state='bright'] i {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cat-bright) 55%, transparent) 0 2px, transparent 2px 5px);
-  border-color: color-mix(in srgb, var(--cat-bright) 55%, transparent);
-}
 
 /* ------------------------------------------------------------------ Disclosure */
 .disclosure {

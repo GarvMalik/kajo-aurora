@@ -351,8 +351,16 @@ export default function MapPage() {
         id: 'places-label',
         type: 'symbol',
         source: 'places',
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, -1.5] },
-        paint: { 'text-color': pal.active, 'text-halo-color': pal.halo, 'text-halo-width': 1.5 },
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 12,
+          'text-offset': [0, -1.6],
+          'text-padding': 6,
+          'text-allow-overlap': false,
+          'symbol-avoid-edges': true,
+        },
+        paint: { 'text-color': pal.active, 'text-halo-color': pal.halo, 'text-halo-width': 2 },
       });
       setReady(true);
     });

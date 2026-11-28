@@ -114,7 +114,13 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-3);
+}
+
+@media (max-width: 719px) {
+  .app-header__refresh {
+    display: none;
+  }
 }
 
 .nv-toggle {
@@ -349,7 +355,7 @@ main {
   flex: none;
 }
 
-/* Narrow phones: keep the header to logo mark + place + two icons. */
+/* Narrow phones: keep the header to logo mark + place + two 44px icons with clear spacing. */
 @media (max-width: 420px) {
   .app-header__inner {
     gap: var(--s-2);
@@ -359,11 +365,7 @@ main {
     padding: 0 var(--s-2);
   }
   .loc-button__name {
-    max-width: 28vw;
-  }
-  .app-header__actions .btn--icon,
-  .app-header__actions .nv-toggle {
-    width: 40px;
+    max-width: 38vw;
   }
 }
 

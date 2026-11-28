@@ -184,7 +184,11 @@ export function SettingsPage() {
               <label className="switch">
                 <span className="switch__text">
                   <span>Enable notifications</span>
-                  <span className="switch__hint">{permission === 'denied' ? 'Blocked in your browser settings.' : 'Your browser will ask for permission.'}</span>
+                  <span className="switch__hint">
+                    {permission === 'denied'
+                      ? 'Notifications are blocked. Allow notifications for this site in your browser’s site settings, then reload.'
+                      : 'Your browser will ask for permission.'}
+                  </span>
                 </span>
                 <input type="checkbox" checked={notifActive} disabled={permission === 'denied'} onChange={(e) => void enableNotifications(e.target.checked)} />
               </label>

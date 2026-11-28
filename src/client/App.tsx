@@ -116,7 +116,7 @@ function Shell() {
   useForecastHistoryRecorder(state.outlook);
   useNotificationEngine(state.outlook, state.sources, now);
 
-  const ctx: AppCtx = { ...state, place, now, openLocation: () => setLocOpen(true) };
+  const ctx: AppCtx = { ...state, place, now, openLocation: () => setLocOpen(true), refreshData: refresh };
 
   let page: ReactNode;
   switch (path) {
@@ -238,7 +238,7 @@ function Shell() {
             </button>
             <button
               type="button"
-              className={`btn btn--ghost btn--icon refresh ${state.isFetching ? 'is-spinning' : ''}`}
+              className={`btn btn--ghost btn--icon refresh app-header__refresh ${state.isFetching ? 'is-spinning' : ''}`}
               onClick={() => void refresh()}
               aria-label={state.receivedAt ? `Refresh data (updated ${ago(state.receivedAt, now)})` : 'Refresh data'}
               title={state.receivedAt ? `Updated ${ago(state.receivedAt, now)}` : 'Refresh'}
