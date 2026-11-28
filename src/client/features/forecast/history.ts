@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { NightOutlook } from '../../../engine/types.ts';
-import { formatWindow } from '../../../engine/time.ts';
+import { formatDay, formatWindow } from '../../../engine/time.ts';
 import { recordSnapshot, type ForecastSnapshot } from '../../state/store.ts';
 
 /** Local night key "YYYY-MM-DD" of the night's start, in the place's zone. */
@@ -13,6 +13,8 @@ export function snapshotOf(o: NightOutlook): ForecastSnapshot {
   return {
     placeId: o.place.id,
     nightKey: nightKey(o),
+    windowStart: o.night.windowStart,
+    windowEnd: o.night.windowEnd,
     issuedAt: o.generatedAt,
     recommendation: o.recommendation,
     category: o.probability.kind === 'category' ? o.probability.category : 'calibrated',
@@ -38,7 +40,15 @@ const RANK: Record<string, number> = { 'not-favourable': 0, 'too-bright': 0, 'no
 const ACT: Record<string, number> = { unknown: -1, quiet: 0, low: 1, moderate: 2, high: 3, 'very-high': 4 };
 
 /** Explain the change between two snapshots in plain words. */
-export function explainChange(prev: ForecastSnapshot, next: ForecastSnapshot): string[] {
+export function explainChange(prev: ForecastSnapshot, next: ForecastSnapshot, tz = 'Europe/Helsinki'): string[] {
+  // Never compare values across different nights (e.g. rolling over from morning twilight to tonight).
+  const prevWin = prev.windowStart;
+  const nextWin = next.windowStart;
+  if (prev.nightKey !== next.nightKey || (prevWin && nextWin && Math.abs(Date.parse(nextWin) - Date.parse(prevWin)) >= 4 * 3600_000)) {
+    const startLabel = nextWin ? formatDay(nextWin, tz) : next.nightKey;
+    const endLabel = next.windowEnd ? formatDay(next.windowEnd, tz) : startLabel;
+    return [startLabel === endLabel ? `New night: now showing ${startLabel}` : `New night: now showing ${startLabel} – ${endLabel}`];
+  }
   const out: string[] = [];
   const dir = (RANK[next.recommendation] ?? 0) - (RANK[prev.recommendation] ?? 0);
   if ((ACT[next.activityLevel] ?? 0) < (ACT[prev.activityLevel] ?? 0)) out.push('aurora activity decreased');

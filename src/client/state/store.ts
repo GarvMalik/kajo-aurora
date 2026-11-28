@@ -153,6 +153,9 @@ export interface ForecastSnapshot {
   placeId: string;
   /** Local date key of the night (start of window), e.g. "2026-12-10". */
   nightKey: string;
+  /** ISO timestamps of the night window this snapshot refers to. */
+  windowStart?: string;
+  windowEnd?: string;
   issuedAt: string;
   recommendation: string;
   category: string;

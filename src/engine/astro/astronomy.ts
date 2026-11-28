@@ -117,30 +117,49 @@ function searchMoon(p: GeoPoint, direction: 1 | -1, start: Date, limitDays: numb
  */
 export function computeNight(p: GeoPoint, now: Date): NightTimes {
   const startHour = new Date(Math.floor(now.getTime() / HOUR) * HOUR);
-  const horizonEnd = new Date(startHour.getTime() + 30 * HOUR);
 
-  // Sample sun altitude every 10 minutes for 30 h to find the dark period robustly,
+  // Sample sun altitude every 10 minutes to find the dark period robustly,
   // including polar day/night where rise/set searches return null.
   const step = 10 * 60_000;
-  let minAlt = Infinity;
-  let minAt = startHour.getTime();
-  let darkStart: number | null = null;
-  let darkEnd: number | null = null;
+  const scanDark = (fromMs: number) => {
+    const endMs = fromMs + 30 * HOUR;
+    let dStart: number | null = null;
+    let dEnd: number | null = null;
+    let mAlt = Infinity;
+    let mAt = fromMs;
+    for (let t = fromMs; t <= endMs; t += step) {
+      const alt = fastSunAltitude(p, new Date(t));
+      const inDark = alt <= PARAMS.darkness.zeroAt;
+      if (dStart === null) {
+        if (t - fromMs > 24 * HOUR) break; // dark period must start within 24 h
+        if (inDark) dStart = t;
+      } else if (!inDark) {
+        dEnd = t;
+        break;
+      }
+      if (dStart !== null && alt < mAlt) {
+        mAlt = alt;
+        mAt = t;
+      }
+    }
+    return { darkStart: dStart, darkEnd: dEnd, minAlt: mAlt, minAt: mAt };
+  };
+
   const nowAlt = fastSunAltitude(p, now);
-  for (let t = startHour.getTime(); t <= horizonEnd.getTime(); t += step) {
-    const alt = fastSunAltitude(p, new Date(t));
-    const inDark = alt <= PARAMS.darkness.zeroAt;
-    if (darkStart === null) {
-      if (t - startHour.getTime() > 24 * HOUR) break; // dark period must start within 24 h
-      if (inDark) darkStart = t;
-    } else if (!inDark) {
-      darkEnd = t;
-      break;
-    }
-    if (darkStart !== null && alt < minAlt) {
-      minAlt = alt;
-      minAt = t;
-    }
+  const risingNow = fastSunAltitude(p, new Date(now.getTime() + step)) > nowAlt;
+  let { darkStart, darkEnd, minAlt, minAt } = scanDark(startHour.getTime());
+  let rolledOver = false;
+
+  // Morning dawn rollover (T1): if we are only catching the tail end of last night's
+  // twilight (solar midnight already passed, Sun above nautical-dawn −12° and rising),
+  // skip ahead to the coming evening's night instead of showing a 1-hour "too bright" night.
+  if (darkStart !== null && darkEnd !== null && darkStart === startHour.getTime() && minAt <= now.getTime() && nowAlt > -12 && risingNow) {
+    const next = scanDark(darkEnd);
+    darkStart = next.darkStart;
+    darkEnd = next.darkEnd;
+    minAlt = next.minAlt;
+    minAt = next.minAt;
+    rolledOver = true;
   }
 
   let windowStart: number;
@@ -159,9 +178,9 @@ export function computeNight(p: GeoPoint, now: Date): NightTimes {
     }
   } else {
     windowStart = Math.max(startHour.getTime(), Math.floor(darkStart / HOUR) * HOUR);
-    windowEnd = darkEnd !== null ? Math.ceil(darkEnd / HOUR) * HOUR : horizonEnd.getTime();
+    windowEnd = darkEnd !== null ? Math.ceil(darkEnd / HOUR) * HOUR : windowStart + 24 * HOUR;
     // Include the evening twilight hour before darkness if the window starts later than now.
-    if (nowAlt > PARAMS.darkness.zeroAt && windowStart > startHour.getTime()) windowStart -= HOUR;
+    if ((nowAlt > PARAMS.darkness.zeroAt || rolledOver) && windowStart > startHour.getTime()) windowStart -= HOUR;
   }
 
   // Refine the minimum with the precise ephemeris around the sampled minimum (±10 min).
@@ -170,7 +189,7 @@ export function computeNight(p: GeoPoint, now: Date): NightTimes {
   }
 
   // Polar night: never report more than a 24-hour night.
-  windowEnd = Math.min(windowEnd, startHour.getTime() + 24 * HOUR + HOUR);
+  windowEnd = Math.min(windowEnd, windowStart + 24 * HOUR);
   const ws = new Date(windowStart);
   const we = new Date(windowEnd);
 

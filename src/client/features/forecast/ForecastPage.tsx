@@ -234,7 +234,7 @@ function ForecastHistory() {
   if (!outlook) return null;
   const key = nightKey(outlook);
   const list = items.filter((i) => i.placeId === place.id && i.nightKey === key);
-  const changes = list.slice(1).map((s, i) => ({ s, why: explainChange(list[i]!, s) })).filter((c) => c.why.length);
+  const changes = list.slice(1).map((s, i) => ({ s, why: explainChange(list[i]!, s, place.timezone) })).filter((c) => c.why.length);
   return (
     <Section title="How this forecast changed" id="history" intro="Kajo keeps a private log on this device of how tonight’s outlook evolved while you had the app open, and why.">
       {list.length < 2 ? (

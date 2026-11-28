@@ -197,7 +197,9 @@ export function buildNightOutlook(input: OutlookInput): NightOutlook {
     headline = 'Too bright for aurora';
     summary = night.polarDay
       ? `The midnight sun keeps ${place.name} in daylight around the clock. Aurora cannot be seen until the nights darken again.`
-      : `The Sun only dips to ${night.minSunAltitude.toFixed(0)}° below the horizon tonight, so the sky stays too bright to see aurora. In Finland the viewing season runs from late August to mid-April.`;
+      : !night.hasUsableDarkness
+        ? `The Sun only dips to ${night.minSunAltitude.toFixed(0)}° below the horizon tonight, so the sky stays too bright to see aurora. In Finland the viewing season runs from late August to mid-April.`
+        : `The remaining sky window over ${place.name} is too bright to see aurora right now.`;
     reasons.push({
       factor: 'darkness',
       tone: 'negative',

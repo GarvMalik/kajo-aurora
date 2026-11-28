@@ -253,3 +253,48 @@ describe('Round 2 backend cleanups', () => {
     expect(() => parseArrayHead('[{"a":1},{"b"', true)).toThrow();
   });
 });
+
+describe('v5 T1 — morning dawn rollover shows the coming night', () => {
+  const kangasala = { lat: 61.531, lon: 24.225 };
+  it('rolls over at 08:07 EET on 28 Nov to the evening of the 28th with real darkness', () => {
+    const n = computeNight(kangasala, new Date('2026-11-28T06:07:00Z'));
+    const startHM = formatHM(n.windowStart, 'Europe/Helsinki');
+    const hour = Number(startHM.slice(0, 2));
+    expect(hour).toBeGreaterThanOrEqual(14);
+    expect(hour).toBeLessThanOrEqual(17);
+    expect(n.minSunAltitude).toBeLessThan(-40);
+    expect(n.hasUsableDarkness).toBe(true);
+    expect(n.darkHours).toBeGreaterThan(10);
+  });
+  it('stays on the current night at 22:00 local', () => {
+    const now = new Date('2026-11-28T20:00:00Z');
+    const n = computeNight(kangasala, now);
+    expect(Date.parse(n.windowStart)).toBe(now.getTime());
+  });
+  it('stays on the current night at 05:00 local before nautical dawn', () => {
+    const now = new Date('2026-11-28T03:00:00Z');
+    const n = computeNight(kangasala, now);
+    expect(Date.parse(n.windowStart)).toBe(now.getTime());
+    expect(n.hasUsableDarkness).toBe(true);
+  });
+  it('keeps polar-night behaviour unchanged at Kilpisjärvi on 20 Dec 12:00', () => {
+    const kilpisjarvi = { lat: 69.048, lon: 20.797 };
+    const n = computeNight(kilpisjarvi, new Date('2026-12-20T10:00:00Z'));
+    expect(n.polarNight).toBe(true);
+    expect(n.hasUsableDarkness).toBe(true);
+    expect(Date.parse(n.windowEnd) - Date.parse(n.windowStart)).toBeLessThanOrEqual(24 * 3600_000);
+  });
+  it('never shows "Too bright" or the summer viewing-season message on a winter morning', () => {
+    const p = place('Near Kangasala', kangasala.lat, kangasala.lon);
+    const now = new Date('2026-11-28T06:07:00Z');
+    const out = buildNightOutlook({
+      place: p,
+      now,
+      spaceWeather: spaceWeather({ ovation: ovationGrid(band(62, 20)), kp: kpData(3, now), solarWind: solarWind(now) }),
+      weather: weather(now, [{ id: 'm1', cloud: 20 }]),
+    });
+    expect(out.recommendation).not.toBe('too-bright');
+    expect(out.summary).not.toMatch(/viewing season/i);
+    expect(out.hours.length).toBeGreaterThanOrEqual(12);
+  });
+});
