@@ -10,7 +10,7 @@ import { placeById } from '../../../shared/regions.ts';
 import { Card, CategoryMeter, ConfidenceBadge, Section } from '../../components/ui.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Link } from '../../lib/router.tsx';
-import { ago, pct, temp } from '../../lib/format.ts';
+import { pct, temp } from '../../lib/format.ts';
 import { usePreferences } from '../../state/store.ts';
 import { selectPlace, toggleFavouriteWithFeedback } from '../../lib/actions.ts';
 
@@ -180,40 +180,37 @@ export function ComparePage() {
               <th scope="col">Place</th>
               <th scope="col">Recommendation</th>
               <th scope="col">Outlook</th>
-              <th scope="col">Aurora activity</th>
-              <th scope="col">Cloud (best hour)</th>
+              <th scope="col">Activity</th>
+              <th scope="col" title="Effective cloud cover during the best hour">Cloud</th>
               <th scope="col">Best window</th>
               <th scope="col">Temp.</th>
               <th scope="col">Confidence</th>
-              <th scope="col">Weather data</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ place: p, outlook: o, weather, receivedAt, failed }) => {
+            {rows.map(({ place: p, outlook: o, weather, failed }) => {
               const peak = o?.bestWindow ? o.hours.find((h) => h.time === o.bestWindow!.peak) : (o?.current ?? o?.hours.find((h) => h.category !== 'too-bright'));
               const c = peak ? comfortAt(weather, new Date(peak.time), now) : null;
+              const tRounded = c && c.temperature !== null ? Math.round(c.temperature) : null;
+              const fRounded = c && c.feelsLike !== null ? Math.round(c.feelsLike) : null;
+              const fmtShort = (v: number) => (v < 0 ? `−${Math.abs(v)}°` : `${v}°`);
               return (
                 <tr key={p.id} aria-current={p.id === place.id ? 'true' : undefined}>
-                  <th scope="row">
-                    <span className="row" style={{ gap: 'var(--s-2)' }}>
-                      <button type="button" className="link-btn" onClick={() => open(p)}>
+                  <th scope="row" className="compare-table__place">
+                    <span className="row compare-table__place-row">
+                      <button type="button" className="link-btn compare-table__place-btn" onClick={() => open(p)}>
                         {p.name}
                       </button>
                       <button
                         type="button"
-                        className="btn btn--ghost"
-                        style={{ width: 32, minHeight: 32, padding: 0 }}
+                        className="btn btn--ghost compare-table__star"
                         onClick={() => toggleFavouriteWithFeedback(p)}
                         aria-pressed={prefs.favourites.some((f) => f.id === p.id)}
                         aria-label={`Saved place: ${p.name}`}
                       >
                         <Icon name="star" size={14} fill={prefs.favourites.some((f) => f.id === p.id) ? 'currentColor' : 'none'} />
                       </button>
-                      {p.id === place.id ? (
-                        <span className="subtle" style={{ fontSize: 'var(--fs-xs)', fontWeight: 500 }}>
-                          current
-                        </span>
-                      ) : null}
+                      {p.id === place.id ? <span className="subtle compare-table__current">current</span> : null}
                     </span>
                   </th>
                   {o ? (
@@ -221,20 +218,28 @@ export function ComparePage() {
                       <td>
                         <span className="compare-tile__rec" data-rec={o.recommendation}>{RECOMMENDATION_LABEL[o.recommendation]}</span>
                       </td>
-                      <td style={{ minWidth: 120 }}>
+                      <td>
                         <CategoryMeter category={o.probability.kind === 'category' ? o.probability.category : 'unknown'} />
                       </td>
                       <td>{o.dimensions.activity.label}</td>
                       <td>{pct(peak?.sky.effectiveCloud)}</td>
                       <td className="tabular">{o.bestWindow ? formatWindow(o.bestWindow.start, o.bestWindow.end, p.timezone) : '—'}</td>
-                      <td>{c ? `${temp(c.temperature)} (feels ${temp(c.feelsLike)})` : '—'}</td>
+                      <td className="tabular" title={c ? `Feels like ${temp(c.feelsLike)}` : undefined}>
+                        {tRounded !== null ? (
+                          <span className="compare-table__temp">
+                            <span>{fmtShort(tRounded)}</span>
+                            {fRounded !== null && fRounded !== tRounded ? <span className="subtle compare-table__feels">feels {fmtShort(fRounded)}</span> : null}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td>
                         <ConfidenceBadge level={o.confidence} />
                       </td>
-                      <td className="subtle">{receivedAt ? ago(receivedAt, now) : '—'}</td>
                     </>
                   ) : (
-                    <td colSpan={8} className="subtle">
+                    <td colSpan={7} className="subtle">
                       {failed ? 'Unavailable — weather data could not be loaded for this place.' : 'Loading…'}
                     </td>
                   )}

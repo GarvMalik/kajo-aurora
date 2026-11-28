@@ -1014,6 +1014,49 @@ button.strip__col {
   color: var(--c-amber);
 }
 
+.compare-table th,
+.compare-table td {
+  padding: var(--s-3);
+}
+
+.compare-table tbody th.compare-table__place {
+  white-space: normal;
+  min-width: 140px;
+  max-width: 210px;
+}
+
+.compare-table__place-row {
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.compare-table__place-btn {
+  text-align: left;
+  white-space: normal;
+}
+
+.compare-table__star {
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.compare-table__current {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.compare-table__temp {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.compare-table__feels {
+  font-size: var(--fs-xs);
+}
+
 .compare-table tr[aria-current='true'] th,
 .compare-table tr[aria-current='true'] td {
   background: color-mix(in srgb, var(--c-ice) 5%, transparent);
