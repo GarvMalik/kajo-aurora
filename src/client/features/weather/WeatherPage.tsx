@@ -249,6 +249,7 @@ export function WeatherPage() {
                   times={times}
                   tz={place.timezone}
                   unit="°"
+                  niceStep={5}
                   zeroLine
                   label="Temperature and feels-like temperature"
                   series={[
@@ -268,6 +269,7 @@ export function WeatherPage() {
                   tz={place.timezone}
                   unit={` ${wUnit}`}
                   min={0}
+                  minTop={prefs.windUnit === 'kmh' ? 10 : 4}
                   label={`Wind speed and gusts, ${wUnit}`}
                   series={[
                     { label: 'Gusts', color: 'var(--c-violet)', values: slice(primary.windGust).map((v) => convertWind(v, prefs.windUnit)), strokeWidth: 2.3 },
@@ -281,6 +283,7 @@ export function WeatherPage() {
                   tz={place.timezone}
                   unit=" mm"
                   min={0}
+                  minTop={1}
                   label="Precipitation, millimetres per hour"
                   series={[{ label: 'Precipitation', color: 'var(--c-ice)', values: slice(primary.precipitation), kind: 'bar', pattern: 'hatch' }]}
                 />

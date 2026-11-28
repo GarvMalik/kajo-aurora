@@ -589,6 +589,50 @@ function areaSegments(values: (number | null)[], x: (i: number) => number, y: (v
   return out;
 }
 
+/** Compute nice rounded axis bounds and 3–5 non-duplicate tick values (1-2-5 steps). */
+export function niceAxis(
+  dataMin: number,
+  dataMax: number,
+  opts: { min?: number; max?: number; minTop?: number; step?: number } = {},
+): { lo: number; hi: number; ticks: number[]; decimals: number } {
+  const rawLo = opts.min ?? Math.min(0, dataMin);
+  const rawHi = opts.max ?? Math.max(dataMax, opts.minTop ?? rawLo + 1);
+  if (opts.min !== undefined && opts.max !== undefined) {
+    const mid = (opts.min + opts.max) / 2;
+    const span = opts.max - opts.min;
+    const decimals = span <= 3 && !Number.isInteger(mid) ? 1 : 0;
+    return { lo: opts.min, hi: opts.max, ticks: [opts.min, mid, opts.max], decimals };
+  }
+  const rawSpan = Math.max(0.5, rawHi - rawLo);
+  let step = opts.step;
+  if (!step) {
+    const rough = rawSpan / 2;
+    const mag = 10 ** Math.floor(Math.log10(rough));
+    const norm = rough / mag;
+    const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+    step = nice * mag;
+    if (opts.minTop && rawHi <= opts.minTop && opts.min === 0) step = opts.minTop / 2;
+  }
+  const lo = opts.min !== undefined ? opts.min : Math.floor(rawLo / step) * step;
+  let hi = opts.max !== undefined ? opts.max : Math.ceil(rawHi / step) * step;
+  if (opts.minTop !== undefined && hi < opts.minTop) hi = opts.minTop;
+  if (hi <= lo) hi = lo + step * 2;
+  const count = Math.round((hi - lo) / step);
+  // Keep 3–4 readable ticks without crowding.
+  const tickStep = count > 4 ? step * Math.ceil(count / 3) : step;
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi + tickStep * 0.001; v += tickStep) {
+    const clean = Math.round(v * 1000) / 1000;
+    ticks.push(Object.is(clean, -0) ? 0 : clean);
+  }
+  if (ticks[ticks.length - 1] !== hi && Math.abs(ticks[ticks.length - 1]! - hi) > tickStep * 0.25) {
+    hi = ticks[ticks.length - 1]! + tickStep;
+    ticks.push(Math.round(hi * 1000) / 1000);
+  }
+  const decimals = ticks.some((t) => Math.abs(t - Math.round(t)) > 1e-4) ? 1 : 0;
+  return { lo, hi, ticks, decimals };
+}
+
 export function HourlyChart({
   times,
   series,
@@ -596,6 +640,8 @@ export function HourlyChart({
   unit,
   min,
   max,
+  minTop,
+  niceStep,
   height = 160,
   zeroLine = false,
   label,
@@ -606,6 +652,10 @@ export function HourlyChart({
   unit: string;
   min?: number;
   max?: number;
+  /** Minimum upper axis bound (e.g. 1 mm for precipitation). */
+  minTop?: number;
+  /** Snap axis bounds to multiples of this step (e.g. 5 for temperature). */
+  niceStep?: number;
   height?: number;
   /** Draw a labelled dashed 0 reference line when 0 sits inside the data range. */
   zeroLine?: boolean;
@@ -615,15 +665,19 @@ export function HourlyChart({
   const n = times.length;
   if (n < 2) return null;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
-  const lo = min ?? Math.floor(Math.min(0, ...all));
-  const hi = max ?? Math.ceil(Math.max(...all, lo + 1));
+  const dMin = all.length ? Math.min(...all) : 0;
+  const dMax = all.length ? Math.max(...all) : 1;
+  const { lo, hi, ticks, decimals } = niceAxis(dMin, dMax, { min, max, minTop, step: niceStep });
   const span = hi - lo || 1;
   const W = Math.max(420, n * 32);
   const H = height;
+  // 4px top/bottom inset so lines at 100% or 0 never clip on the SVG border (D7).
+  const padY = 5;
+  const innerH = H - padY * 2;
   const colW = W / n;
   const px = (i: number) => (i + 0.5) * colW;
-  const py = (v: number) => (1 - (v - lo) / span) * H;
-  const ticks = [lo, lo + span / 2, hi];
+  const py = (v: number) => padY + (1 - (v - lo) / span) * innerH;
+  const fmtTick = (t: number) => (decimals > 0 ? t.toFixed(decimals).replace(/\.0$/, '') : String(Math.round(t)));
   const step = Math.max(1, Math.ceil(n / 6));
   const showZero = zeroLine && lo < 0 && hi > 0;
   return (
@@ -632,7 +686,7 @@ export function HourlyChart({
         <div className="hchart__ticks" aria-hidden="true">
           {ticks.map((t) => (
             <span key={t} style={{ top: `${(py(t) / H) * 100}%` }}>
-              {Math.round(t)}
+              {fmtTick(t)}
               {unit}
             </span>
           ))}
